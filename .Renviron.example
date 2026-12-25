@@ -1,0 +1,28 @@
+# ==============================================================================
+# .Renviron.example — 数据库账号密码配置模板
+#
+# 【新手操作 3 步走】
+#   第 1 步：把本文件复制一份，重命名为  .Renviron  （注意：最前面有一个英文句点，
+#            后面没有任何 .txt 或 .example 后缀！）
+#   第 2 步：用记事本打开 .Renviron，把下面每一行等号右边的示例内容改成您自己电脑的真实设置。
+#   第 3 步：保存关闭即可。本文件已被 .gitignore 屏蔽，上传代码时不会泄露密码。
+# ==============================================================================
+
+# PostgreSQL 管理员用户名（安装 PostgreSQL 时默认就是 postgres）
+PGUSER=postgres
+
+# 您的 PostgreSQL 数据库密码（请把下面的 YOUR_POSTGRES_PASSWORD 替换成您安装时设的密码）
+PGPASSWORD=YOUR_POSTGRES_PASSWORD
+
+# PostgreSQL 服务器地址（数据库装在自己电脑上就填 localhost）
+PGHOST=localhost
+
+# 三个数据库的名称与端口号（如果您把 3 个库都装在同一个 PostgreSQL 实例里，3 个端口都填 5432 即可）
+PGDB_MIMIC=mimiciv
+PGPORT_MIMIC=5432
+
+PGDB_EICU=eicu
+PGPORT_EICU=5434
+
+PGDB_SICDB=sicdb
+PGPORT_SICDB=5433

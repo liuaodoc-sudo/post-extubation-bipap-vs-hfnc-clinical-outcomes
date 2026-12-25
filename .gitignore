@@ -1,0 +1,25 @@
+# ==============================================================================
+# .gitignore — 防止误上传数据库密码、运行生成的原始数据与受保护医师判读表
+# ==============================================================================
+
+# 1. 本地数据库密码与个人环境配置（绝对不要上传！）
+.Renviron
+.Renviron.local
+pgpass.conf
+
+# 2. 运行步骤后生成的中间数据、结果表与图表（含受 PhysioNet DUA 保护的受试者级中间文件）
+outputs/*
+!outputs/.gitkeep
+
+# 3. 人工判读表格（如您完成了真实医师判读，请勿上传含病例 ID 的原始 CSV）
+inputs_adjudication/*.csv
+inputs_adjudication/*.xlsx
+
+# 4. R / RStudio 自动生成的临时与历史文件
+.Rhistory
+.RData
+.Rproj.user/
+*.Rproj
+*.log
+.DS_Store
+Thumbs.db
