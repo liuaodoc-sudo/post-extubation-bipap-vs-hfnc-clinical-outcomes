@@ -1,13 +1,13 @@
 # ==============================================================================
-# Step_06_eicu_ps_sicdb_abg：计算 eICU 精简倾向评分平衡与 SICdb 动脉血气（ABG）高碳酸血症基准
+# Step_05_eicu_ps_sicdb_abg：计算 eICU 精简倾向评分平衡与 SICdb 动脉血气（ABG）高碳酸血症基准
 #
 # 【新手复现说明】
 #   - 连接数据库 : PostgreSQL sicdb（只读）+ 读 Step_01 数据
 #   - 参考 SQL   : sql/06_sicdb_waveform_abg.sql
 #   - 前置步骤   : Step_01
-#   - 对应图表   : Table S10 / Table A10c-d（eICU 基线表与 SICdb 血气/波形基准）
+#   - 对应图表   : Table S8（eICU 基线与 SICdb 动脉血气/波形基准）
 #   - 预计耗时   : 约 1-2 分钟
-#   - 成功标志   : eICU 表 1 平衡 max |SMD_OW|=0.008；SICdb 动脉血气覆盖 398/401 (99.3%)，高碳酸血症 26.6%
+#   - 成功标志   : eICU 平衡 max |SMD_OW|=0.008；SICdb 动脉血气覆盖 398/401 (99.3%)，高碳酸血症 26.6%
 #
 # 【两种零门槛运行方式】
 #   方式 1（最简单）：双击根目录 RUN_MENU.bat，在菜单里输入本步骤编号即可
@@ -36,7 +36,7 @@
 }
 source(.find_cfg())
 .t_step_start <- proc.time()[3]
-step_banner("Step_06_eicu_ps_sicdb_abg", "计算 eICU 精简倾向评分平衡与 SICdb 动脉血气（ABG）高碳酸血症基准", "eICU 表 1 平衡 max |SMD_OW|=0.008；SICdb 动脉血气覆盖 398/401 (99.3%)，高碳酸血症 26.6%")
+step_banner("Step_05_eicu_ps_sicdb_abg", "计算 eICU 精简倾向评分平衡与 SICdb 动脉血气（ABG）高碳酸血症基准", "eICU 平衡 max |SMD_OW|=0.008；SICdb 动脉血气覆盖 398/401 (99.3%)，高碳酸血症 26.6%")
 
 # ==============================================================================
 # 03_build_eicu_and_sicdb_stage1_v26.R
@@ -461,4 +461,4 @@ write_json(list(
 
 cat(sprintf("\neICU-CRD + SICdb v2.6 Stage 1 benchmarks COMPLETE in %.1fs!\n", proc.time()[3] - t0))
 
-step_done("Step_06_eicu_ps_sicdb_abg", .t_step_start, "outputs/analysis_v2.6/results/eicu_table1_v26.csv 与 sicdb_abg_physiology_v26.csv")
+step_done("Step_05_eicu_ps_sicdb_abg", .t_step_start, "outputs/analysis_v2.6/results/eicu_table1_v26.csv 与 sicdb_abg_physiology_v26.csv")

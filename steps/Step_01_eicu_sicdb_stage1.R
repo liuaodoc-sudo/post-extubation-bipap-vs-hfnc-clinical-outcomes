@@ -5,7 +5,7 @@
 #   - 连接数据库 : PostgreSQL eicu + sicdb（只读）
 #   - 参考 SQL   : sql/05_eicu_stage1_stage2.sql + sql/06_sicdb_waveform_abg.sql
 #   - 前置步骤   : Step_00
-#   - 对应图表   : Table S10 / Table A10d（SICdb 1 分钟下采样基准与 eICU 一期基础数据）
+#   - 对应图表   : Table S8（SICdb 1 分钟下采样基准与 eICU 一期基础数据）
 #   - 预计耗时   : 约 3-6 分钟
 #   - 成功标志   : eICU n=441 (26 家医院)；SICdb 延迟队列 n=401，1-min 波形 n=389
 #

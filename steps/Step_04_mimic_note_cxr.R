@@ -1,13 +1,13 @@
 # ==============================================================================
-# Step_05_mimic_note_cxr：审计 MIMIC-IV-Note v2.2 出院小结覆盖度与支助前胸片（CXR）组间平衡
+# Step_04_mimic_note_cxr：审计 MIMIC-IV-Note v2.2 出院小结覆盖度与支助前胸片（CXR）组间平衡
 #
 # 【新手复现说明】
-#   - 连接数据库 : PostgreSQL mimiciv (mimiciv_note)（只读）+ 读 Step_04 数据
+#   - 连接数据库 : PostgreSQL mimiciv (mimiciv_note)（只读）+ 读 Step_03 数据
 #   - 参考 SQL   : sql/02_mimic_note_and_cxr.sql
-#   - 前置步骤   : Step_04
-#   - 对应图表   : Figure S1B / Figure S3B 胸片参考线 / Table S3 / Table S8 / Table A7g
+#   - 前置步骤   : Step_03
+#   - 对应图表   : Figure S1B / Figure S3B 胸片参考线 / Table S6 / Table S7 (CXR 敏感性)
 #   - 预计耗时   : 约 1-2 分钟
-#   - 成功标志   : 671 例中 461 例（68.7%）有出院小结病程记录；2008-2019 胸片覆盖 287 例
+#   - 成功标志   : 671 例中 461 例（68.7%）具可读出院小结；2008-2019 胸片覆盖 482 例
 #
 # 【两种零门槛运行方式】
 #   方式 1（最简单）：双击根目录 RUN_MENU.bat，在菜单里输入本步骤编号即可
@@ -36,7 +36,7 @@
 }
 source(.find_cfg())
 .t_step_start <- proc.time()[3]
-step_banner("Step_05_mimic_note_cxr", "审计 MIMIC-IV-Note v2.2 出院小结覆盖度与支助前胸片（CXR）组间平衡", "671 例中 461 例（68.7%）有出院小结病程记录；2008-2019 胸片覆盖 287 例")
+step_banner("Step_04_mimic_note_cxr", "审计 MIMIC-IV-Note v2.2 出院小结覆盖度与支助前胸片（CXR）组间平衡", "671 例中 461 例（68.7%）具可读出院小结；2008-2019 胸片覆盖 482 例")
 
 # ==============================================================================
 # 02_blinded_note_intent_audit_v26.R
@@ -428,4 +428,4 @@ saveRDS(m_all[, .(stay_id, hadm_id, arm_detail, header_type, has_note_text, extu
 
 cat(sprintf("\nMIMIC-IV-Note v2.2 hardened audit & FULL-TEXT algorithm-blinded C2 packet COMPLETE in %.1fs (0 regex leaks; DUA-isolated)!\n", proc.time()[3] - t0))
 
-step_done("Step_05_mimic_note_cxr", .t_step_start, "outputs/analysis_v2.6/results/mimic_preC_cxr_balance_v26.csv 等")
+step_done("Step_04_mimic_note_cxr", .t_step_start, "outputs/analysis_v2.6/results/mimic_preC_cxr_balance_v26.csv 等")

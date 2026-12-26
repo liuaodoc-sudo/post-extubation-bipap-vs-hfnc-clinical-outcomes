@@ -1,13 +1,13 @@
 # ==============================================================================
-# Step_02_eicu_stage2_outcomes：提取外部验证库 eICU-CRD v2.0 临床结局（供 Step_08 医院聚类分析使用）
+# Step_02_eicu_stage2_outcomes：提取外部验证库 eICU-CRD v2.0 临床结局（供 Step_07 医院聚类分析使用）
 #
 # 【新手复现说明】
 #   - 连接数据库 : PostgreSQL eicu（只读）+ 读 Step_01 数据
 #   - 参考 SQL   : sql/05_eicu_stage1_stage2.sql
 #   - 前置步骤   : Step_01
-#   - 对应图表   : Table S10 / Table A10a（eICU 结局中间数据）
+#   - 对应图表   : Table S8（eICU 结局中间数据）
 #   - 预计耗时   : 约 30-60 秒
-#   - 成功标志   : eICU 结局提取完成（72h 结局与 28 天死亡率）
+#   - 成功标志   : eICU 结局提取完成
 #
 # 【两种零门槛运行方式】
 #   方式 1（最简单）：双击根目录 RUN_MENU.bat，在菜单里输入本步骤编号即可
@@ -36,7 +36,7 @@
 }
 source(.find_cfg())
 .t_step_start <- proc.time()[3]
-step_banner("Step_02_eicu_stage2_outcomes", "提取外部验证库 eICU-CRD v2.0 临床结局（供 Step_08 医院聚类分析使用）", "eICU 结局提取完成（72h 结局与 28 天死亡率）")
+step_banner("Step_02_eicu_stage2_outcomes", "提取外部验证库 eICU-CRD v2.0 临床结局（供 Step_07 医院聚类分析使用）", "eICU 结局提取完成")
 
 # ==============================================================================
 # 06_unblind_eicu_outcomes.R

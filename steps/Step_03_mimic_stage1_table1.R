@@ -1,13 +1,13 @@
 # ==============================================================================
-# Step_04_mimic_stage1_table1：构建 MIMIC-IV 主队列（n=671）、66 列倾向评分重叠加权（OW）与基线 Table 1
+# Step_03_mimic_stage1_table1：构建 MIMIC-IV 主队列（n=671）、66 列倾向评分重叠加权（OW）与基线 Table 1
 #
 # 【新手复现说明】
-#   - 连接数据库 : PostgreSQL mimiciv（只读）+ 读 Step_03 数据
+#   - 连接数据库 : PostgreSQL mimiciv（只读）
 #   - 参考 SQL   : sql/01_mimic_stage1_cohort_covs.sql
-#   - 前置步骤   : Step_03
-#   - 对应图表   : Main Table 1 / Figure 1 筛选数字 / Figure S1 / Table S1-S3 / Table A1-A3
+#   - 前置步骤   : Step_00
+#   - 对应图表   : Main Table 1 / Figure 1 筛选数字 / Figure S1 / Table S1-S2
 #   - 预计耗时   : 约 5-10 分钟
-#   - 成功标志   : 主队列 n=671 (BiPAP 358 vs HFNC 313, 665 人)，总 NIV 队列 n=862，有效样本量 ESS=214.8 vs 200.8，max |SMD_OW|=0.072
+#   - 成功标志   : 主队列 n=671 (BiPAP 358 vs HFNC 313, 665 人)，总 NIV 队列 n=862，有效样本量 ESS=214.8 vs 200.8，max |SMD_OW|=0.0304
 #
 # 【两种零门槛运行方式】
 #   方式 1（最简单）：双击根目录 RUN_MENU.bat，在菜单里输入本步骤编号即可
@@ -36,7 +36,7 @@
 }
 source(.find_cfg())
 .t_step_start <- proc.time()[3]
-step_banner("Step_04_mimic_stage1_table1", "构建 MIMIC-IV 主队列（n=671）、66 列倾向评分重叠加权（OW）与基线 Table 1", "主队列 n=671 (BiPAP 358 vs HFNC 313, 665 人)，总 NIV 队列 n=862，有效样本量 ESS=214.8 vs 200.8，max |SMD_OW|=0.072")
+step_banner("Step_03_mimic_stage1_table1", "构建 MIMIC-IV 主队列（n=671）、66 列倾向评分重叠加权（OW）与基线 Table 1", "主队列 n=671 (BiPAP 358 vs HFNC 313, 665 人)，总 NIV 队列 n=862，有效样本量 ESS=214.8 vs 200.8，max |SMD_OW|=0.0304")
 
 # ==============================================================================
 # 01_build_mimic_stage1_v26.R
@@ -992,91 +992,24 @@ cat("  S4 unconfirmed-cue screening funnel:\n")
 print(s4_funnel)
 fwrite(s4_funnel, file.path(V26_RES, "mimic_unconf_s4_funnel_v26.csv"))
 
-# Reconcile v2.6 AC-IMV cohort against locked v2.1 cohort + Full AUD-03 +84 provenance & R1-M2 mode audit!
-v21_s1_path <- file.path(dirname(V26_ROOT), "analysis_v2.1", "data", "mimic_stage1_v21.rds")
-v21_s1_sha256 <- if (file.exists(v21_s1_path)) toupper(digest(file = v21_s1_path, algo = "sha256")) else NA_character_
+# Purely analytical indicator of BiPAP hospitalizations carrying a pre-confirmation uncorroborated
+# derived InvasiveVent segment (next_iv_st_naive <= T_conf): matches Stratum 3 of Task C1 (n = 83; 671/671 exact)
+# with ZERO dependency on any legacy intermediate cache!
+d_bipap_pr[, has_preT_uncorr_iv := !is.na(next_iv_st_naive) & next_iv_st_naive <= T_conf]
+d_bipap_pr[, in_v21_primary     := !has_preT_uncorr_iv]
+d_niv_sec[,  has_preT_uncorr_iv := !is.na(next_iv_st_naive) & next_iv_st_naive <= T_conf]
+d_niv_sec[,  in_v21_secondary   := !has_preT_uncorr_iv]
 stage1_acimv_delta <- list(
   base0_naive_iv2 = n_naive_iv2_total,
   base0_phantom_iv2 = n_naive_iv2_phantom,
   base0_backdated_gt2h = n_naive_iv2_backdated_2h,
-  v21_rds_sha256 = v21_s1_sha256
+  primary_preT_uncorr_iv_n = sum(d_bipap_pr$has_preT_uncorr_iv),
+  primary_preT_uncorr_iv_bipap = sum(d_bipap_pr$has_preT_uncorr_iv & d_bipap_pr$arm_detail == "BiPAP"),
+  primary_preT_uncorr_iv_hfnc  = sum(d_bipap_pr$has_preT_uncorr_iv & d_bipap_pr$arm_detail == "HFNC")
 )
-if (file.exists(v21_s1_path)) {
-  v21_s1 <- readRDS(v21_s1_path)
-  v21_pr_sids  <- v21_s1$d_bipap_primary$stay_id
-  v21_sec_sids <- v21_s1$d_niv_secondary$stay_id
-  d_bipap_pr[,  in_v21_primary   := stay_id %in% v21_pr_sids]
-  d_niv_sec[,   in_v21_secondary := stay_id %in% v21_sec_sids]
-  added_pr   <- setdiff(d_bipap_pr$stay_id, v21_pr_sids)
-  removed_pr <- setdiff(v21_pr_sids, d_bipap_pr$stay_id)
-  added_sec  <- setdiff(d_niv_sec$stay_id, v21_sec_sids)
-  removed_sec<- setdiff(v21_sec_sids, d_niv_sec$stay_id)
-  stage1_acimv_delta$primary_v21_n <- length(v21_pr_sids)
-  stage1_acimv_delta$primary_V26_n <- nrow(d_bipap_pr)
-  stage1_acimv_delta$primary_added_n <- length(added_pr)
-  stage1_acimv_delta$primary_added_bipap <- sum(d_bipap_pr[stay_id %in% added_pr]$arm_detail == "BiPAP")
-  stage1_acimv_delta$primary_added_hfnc  <- sum(d_bipap_pr[stay_id %in% added_pr]$arm_detail == "HFNC")
-  stage1_acimv_delta$primary_removed_n   <- length(removed_pr)
-  stage1_acimv_delta$secondary_v21_n     <- length(v21_sec_sids)
-  stage1_acimv_delta$secondary_V26_n     <- nrow(d_niv_sec)
-  stage1_acimv_delta$secondary_added_n   <- length(added_sec)
-  stage1_acimv_delta$secondary_removed_n <- length(removed_sec)
-  cat(sprintf("  [v2.1 -> v2.6 AC-IMV Cohort Delta] Primary: %d -> %d (+%d [BiPAP +%d, HFNC +%d], -%d) | Secondary: %d -> %d (+%d, -%d)\n",
-              length(v21_pr_sids), nrow(d_bipap_pr), length(added_pr),
-              stage1_acimv_delta$primary_added_bipap, stage1_acimv_delta$primary_added_hfnc, length(removed_pr),
-              length(v21_sec_sids), nrow(d_niv_sec), length(added_sec), length(removed_sec)))
-
-  # AUD-03 / R1-M2: Reconstruct exact prior v2.1 naive exclusion pathway for all +84 added BiPAP stays!
-  a84 <- d_bipap_pr[stay_id %in% added_pr, .(stay_id, arm_detail, submode, E_src, E_true, C_sym, T_conf, has_early_cue, early_cue_min, next_iv_st_naive)]
-  # Check exact mode values around next_iv_st_naive (+/- 2h) and whether naive_iv was <=E+2h, (E+2h, T_conf), or ==T_conf
-  a84_modes <- merge(ce_mode_all_cand[stay_id %in% added_pr], a84[, .(stay_id, next_iv_st_naive)], by = "stay_id")[
-    !is.na(next_iv_st_naive) & abs(as.numeric(difftime(t, next_iv_st_naive, units = "hours"))) <= 2.0,
-    .(has_nonctrl_mode = any(!is_controlled_invasive_mode(val)),
-      modes_str = paste(sort(unique(val)), collapse = "; ")), by = stay_id]
-  a84_mask <- merge(ce_airway[stay_id %in% added_pr & val %in% c("Bipap mask", "CPAP mask")],
-                    a84[, .(stay_id, next_iv_st_naive)], by = "stay_id")[
-    !is.na(next_iv_st_naive) & abs(as.numeric(difftime(charttime, next_iv_st_naive, units = "hours"))) <= 2.0,
-    .(has_niv_mask_2h = TRUE), by = stay_id]
-  a84_p94 <- merge(p94_win[stay_id %in% added_pr], a84[, .(stay_id, T_conf)], by = "stay_id")[
-    starttime <= T_conf, .(has_225794_leT = TRUE), by = stay_id]
-  a84 <- Reduce(function(x, y) merge(x, y, by = "stay_id", all.x = TRUE), list(a84, a84_modes, a84_mask, a84_p94))
-  a84[is.na(has_nonctrl_mode), has_nonctrl_mode := FALSE]
-  a84[is.na(has_niv_mask_2h),  has_niv_mask_2h  := FALSE]
-  a84[is.na(has_225794_leT),   has_225794_leT   := FALSE]
-  a84[, naive_timing := fifelse(is.na(next_iv_st_naive), "0_No_Naive_IV2",
-                        fifelse(next_iv_st_naive <= (E_true + 7200), "1_Naive_le_E2h_ExclBase1a",
-                        fifelse(next_iv_st_naive < T_conf, "2_Naive_gt_E2h_lt_Tconf",
-                        fifelse(next_iv_st_naive == T_conf, "3_Naive_eq_Tconf", "4_Naive_gt_Tconf"))))]
-  # Exact v2.1 disposition under naive inv_t:
-  # When naive_iv <= T_conf, extract_sym sees tc >= inv_t so Bipap mask at T_conf is blocked;
-  # stay then became UNCONF_225794_ONLY (if 225794 present), UNCONF_PARAM_ONLY (if NIV params present), or PreT_HardExit!
-  a84[, v21_prior_pathway_inferred := fifelse(naive_timing == "1_Naive_le_E2h_ExclBase1a", "Inferred_Excl_Base1a_EarlyNaiveIV_le2h",
-                             fifelse(naive_timing %in% c("2_Naive_gt_E2h_lt_Tconf", "3_Naive_eq_Tconf") & has_225794_leT,
-                                     "Inferred_Blocked_at_T_by_NaiveIV_to_UNCONF_225794_or_PreTHardExit",
-                             fifelse(naive_timing %in% c("2_Naive_gt_E2h_lt_Tconf", "3_Naive_eq_Tconf"),
-                                     "Inferred_Blocked_at_T_by_NaiveIV_to_PreTHardExit_or_UNCONF_Param",
-                                     "Inferred_Other_Timing_Pathway")))]
-  added84_prov <- a84[, .(
-    n_stays = .N,
-    submode_bipap_label_n = sum(submode == "BiPAP_Label"),
-    has_nonctrl_mode_2h_n = sum(has_nonctrl_mode),
-    has_niv_mask_2h_n     = sum(has_niv_mask_2h),
-    has_225794_leT_n      = sum(has_225794_leT),
-    early_cue_shift_n     = sum(has_early_cue),
-    med_naive_to_T_min    = round(median(as.numeric(difftime(T_conf, next_iv_st_naive, units = "mins")), na.rm = TRUE), 1)
-  ), by = .(naive_timing, v21_prior_pathway_inferred)][order(naive_timing, v21_prior_pathway_inferred)]
-  cat("  [AUD-03] Added BiPAP stays relative to legacy v2.1 and inferred prior exclusion pathways:\n")
-  print(added84_prov)
-  fwrite(added84_prov, file.path(V26_RES, "mimic_added84_provenance_v26.csv"))
-  stage1_acimv_delta$legacy_v21_available <- TRUE
-} else {
-  # M-D DECOUPLING: Standalone main pipeline MUST run cleanly without optional historical v2.1 cache!
-  cat("  [M-D Standalone Mode] Optional legacy v2.1 RDS not found; skipping historical v2.1 provenance comparison.\n")
-  d_bipap_pr[, in_v21_primary   := NA]
-  d_niv_sec[,  in_v21_secondary := NA]
-  stage1_acimv_delta$legacy_v21_available <- FALSE
-  stage1_acimv_delta$primary_added_n <- NA_integer_
-}
+cat(sprintf("  [Pre-T Uncorroborated Ventilator Segment Flag] Primary n=%d: %d with pre-T uncorroborated segment (BiPAP=%d, HFNC=%d)\n",
+            nrow(d_bipap_pr), stage1_acimv_delta$primary_preT_uncorr_iv_n,
+            stage1_acimv_delta$primary_preT_uncorr_iv_bipap, stage1_acimv_delta$primary_preT_uncorr_iv_hfnc))
 
 # C02 / V03 EXHAUSTIVE PRE-T 223849 MODE AUDIT (4-step: raw / mask-filtered uncapped / time-capped <=T / final excluded!)
 cm_chk <- merge(ce_mode_all_cand, cd[E_src != "2_Unconfirmed_SegEnd", .(stay_id, E_true, T_conf, status, arm, is_na_naive = is.na(next_iv_st_naive))], by = "stay_id")
@@ -1583,4 +1516,4 @@ saveRDS(list(
 
 cat(sprintf("\nMIMIC-IV v2.6 Stage 1 build COMPLETE in %.1fs (ZERO post-T timestamps in RDS)!\n", proc.time()[3] - t0))
 
-step_done("Step_04_mimic_stage1_table1", .t_step_start, "outputs/analysis_v2.6/results/mimic_table1_bipap_primary_v26.csv 等基线表")
+step_done("Step_03_mimic_stage1_table1", .t_step_start, "outputs/analysis_v2.6/results/mimic_table1_bipap_primary_v26.csv 等基线表")

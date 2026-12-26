@@ -1,17 +1,14 @@
 # ==============================================================================
-# Step_13_render_main_figures_1_and_2：绘制 2 张正文主图（Figure 1 流程图与时间轴 + Figure 2 0-168 h 累积风险与同时置信带）
+# Step_12_render_main_figures_1_2_3：绘制 3 张正文主图（Figure 1、Figure 2、Figure 3）
 #
-# 【新手复现说明】
-#   - 连接数据库 : 无（纯读取 Step_07 结果表）
-#   - 参考 SQL   : 无
-#   - 前置步骤   : Step_07
-#   - 对应图表   : Main Figure 1 & Main Figure 2（PNG 300-DPI / SVG / PDF / TIFF 600-DPI）
-#   - 预计耗时   : 约 10-20 秒
-#   - 成功标志   : outputs/figures/ 中生成 Figure_1 和 Figure_2 的 PNG / SVG / PDF / TIFF 全套投稿级文件
-#
-# 【两种零门槛运行方式】
-#   方式 1（最简单）：双击根目录 RUN_MENU.bat，在菜单里输入本步骤编号即可
-#   方式 2（RStudio）：用 RStudio 打开本文件，点击右上角 "Source" 按钮
+# 【复现说明】
+#   - 连接数据库 : 无（纯读取 Step_06 + Step_07 结果表）
+#   - 前置步骤   : Step_06 + Step_07
+#   - 对应图表   : Main Figure 1（流程图与临床时间轴）
+#                  Main Figure 2（0-168 h 累积风险曲线、15 时点同时置信带与在室状态条）
+#                  Main Figure 3（22 行临床敏感性、气道编码对比、探索性亚组与 eICU 森林图）
+#   - 输出格式   : 300-DPI PNG / SVG / PDF（Figure 1 & 2 另含 600-DPI TIFF）
+#   - 预计耗时   : 约 15-25 秒
 # ==============================================================================
 
 .find_cfg <- function() {
@@ -36,7 +33,7 @@
 }
 source(.find_cfg())
 .t_step_start <- proc.time()[3]
-step_banner("Step_13_render_main_figures_1_and_2", "绘制 2 张正文主图（Figure 1 流程图与时间轴 + Figure 2 0-168 h 累积风险与同时置信带）", "outputs/figures/ 中生成 Figure_1 和 Figure_2 的 PNG / SVG / PDF / TIFF 全套投稿级文件")
+step_banner("Step_12_render_main_figures_1_2_3", "绘制 3 张正文主图（Figure 1、Figure 2、Figure 3）", "outputs/figures/ 中生成 Figure_1、Figure_2、Figure_3 全套投稿级文件")
 
 suppressPackageStartupMessages({
   library(data.table)
@@ -52,7 +49,6 @@ res_dir <- file.path(V26_OUT_ROOT, "results")
 fig_dir <- FIG_OUT_DIR
 dir.create(fig_dir, recursive = TRUE, showWarnings = FALSE)
 
-# Restrained colorblind-safe clinical palette
 COL_BIPAP <- "#1F5A99"
 COL_HFNC  <- "#D95F02"
 COL_BAND  <- "#7A4988"
@@ -67,9 +63,8 @@ COL_TEXT  <- "#1B2430"
 COL_MUTED <- "#4B5563"
 
 # ==============================================================================
-# FIGURE 1: Cohort Selection Flow (Panel a) + Clinical Study Timeline (Panel b)
+# MAIN FIGURE 1: Cohort Selection Flow (Panel a) + Clinical Timeline (Panel b)
 # ==============================================================================
-# 6 main boxes along left trunk x in [0.15, 5.75] (center = 2.95)
 main_boxes <- data.table(
   id   = c("s1", "s2", "s3", "s4", "s5", "s6"),
   xmin = rep(0.15, 6),
@@ -88,20 +83,12 @@ main_boxes <- data.table(
   )
 )
 
-# Vertical down arrows strictly between main boxes (trunk at x = 2.95)
 v_arrows <- data.table(
   x    = rep(2.95, 5),
   y    = c(9.10, 7.60, 6.10, 4.60, 3.10),
   yend = c(8.62, 7.12, 5.62, 4.12, 2.62)
 )
 
-# Horizontal branch y positions = exact midpoints of vertical stems between boxes!
-# Stem 1-2: 8.85 (unit-shift callout)
-# Stem 2-3: 7.35 (excl 8,908)
-# Stem 3-4: 5.85 (excl 13,118)
-# Stem 4-5: 4.35 (excl 199)
-# Stem 5-6: 2.85 (excl 215)
-# Stem 6-arms: 1.32 (excl 191 CPAP)
 excl_boxes <- data.table(
   xmin = rep(6.35, 5),
   xmax = rep(11.85, 5),
@@ -112,7 +99,7 @@ excl_boxes <- data.table(
     "No delayed (>2 to 72 h) noninvasive support cue\n(n = 13,118 hospitalizations)",
     "Excluded (n = 199): 113 unconfirmed/conflict cues;\n53 unplanned/prior extubation; 3 hard exit <=T;\n1 airway contamination; 29 clinical exclusions",
     "No documented pre-cue respiratory abnormality\n(n = 215 hospitalizations)",
-    "Excluded initial CPAP (n = 191 hospitalizations)\nDistinct clinical phenotype; poor covariate overlap"
+    "Excluded initial CPAP (n = 191 hospitalizations)\nIncluded in secondary total-NIV cohort"
   )
 )
 excl_boxes[, `:=`(ymin = ymid - half, ymax = ymid + half)]
@@ -132,7 +119,6 @@ arm_boxes <- data.table(
 )
 
 p1_flow <- ggplot() +
-  # Unit transition callout strictly horizontal from stem 1-2 (y = 8.85)
   annotate("rect", xmin = 6.35, xmax = 11.85, ymin = 8.32, ymax = 9.38,
            fill = "#F3F0FA", color = COL_BAND, linewidth = 0.45) +
   annotate("text", x = 9.10, y = 8.85,
@@ -140,43 +126,33 @@ p1_flow <- ggplot() +
            size = 2.02, color = COL_TEXT, lineheight = 1.15, family = "sans") +
   annotate("segment", x = 2.95, xend = 6.33, y = 8.85, yend = 8.85,
            color = COL_BAND, linewidth = 0.45, linetype = "dashed") +
-  # Main boxes
   geom_rect(data = main_boxes, aes(xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax, fill = fill, color = bord),
             linewidth = 0.55) +
   scale_fill_identity() +
   scale_color_identity() +
   geom_text(data = main_boxes, aes(x = (xmin + xmax) / 2, y = (ymin + ymax) / 2, label = lbl),
             size = 2.02, color = COL_TEXT, lineheight = 1.15, family = "sans") +
-  # Exclusion boxes
   geom_rect(data = excl_boxes, aes(xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax),
             fill = COL_EXCL, color = COL_EXBD, linewidth = 0.45) +
   geom_text(data = excl_boxes, aes(x = (xmin + xmax) / 2, y = (ymin + ymax) / 2, label = lbl),
             size = 1.98, color = COL_TEXT, lineheight = 1.13, family = "sans") +
-  # Primary arm boxes
   geom_rect(data = arm_boxes, aes(xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax, fill = fill, color = bord),
             linewidth = 0.70) +
   geom_text(data = arm_boxes, aes(x = (xmin + xmax) / 2, y = (ymin + ymax) / 2, label = lbl, color = col),
             size = 2.15, fontface = "bold", lineheight = 1.15, family = "sans") +
-  # Clean footer caption under primary arm boxes
-  annotate("text", x = 2.95, y = 0.05,
-           label = "Primary analysis cohort: 671 hospitalizations in 665 adults (overlap ESS: 214.8 vs 200.8)",
-           size = 1.95, fontface = "italic", color = COL_MUTED, family = "sans") +
-  # Vertical arrows down main trunk
   geom_segment(data = v_arrows, aes(x = x, xend = x, y = y, yend = yend),
                color = COL_BORD, linewidth = 0.52,
                arrow = arrow(length = unit(1.5, "mm"), type = "closed")) +
-  # Split connector from box 6 (y = 1.65) -> y = 1.22 -> arms (y = 1.08), cleanly below CPAP branch (y = 1.44)
   annotate("segment", x = 2.95, xend = 2.95, y = 1.65, yend = 1.22, color = COL_BIPAP, linewidth = 0.52) +
   annotate("segment", x = 1.50, xend = 4.40, y = 1.22, yend = 1.22, color = COL_BIPAP, linewidth = 0.52) +
   annotate("segment", x = 1.50, xend = 1.50, y = 1.22, yend = 1.08, color = COL_BIPAP, linewidth = 0.52,
            arrow = arrow(length = unit(1.5, "mm"), type = "closed")) +
   annotate("segment", x = 4.40, xend = 4.40, y = 1.22, yend = 1.08, color = COL_HFNC, linewidth = 0.52,
            arrow = arrow(length = unit(1.5, "mm"), type = "closed")) +
-  # Strictly horizontal branch arrows to exclusions from exact stem midpoints
   geom_segment(data = excl_boxes, aes(x = 2.95, xend = 6.33, y = ymid, yend = ymid),
                color = COL_EXBD, linewidth = 0.46,
                arrow = arrow(length = unit(1.4, "mm"), type = "closed")) +
-  coord_cartesian(xlim = c(0, 12), ylim = c(-0.18, 10.35), expand = FALSE, clip = "off") +
+  coord_cartesian(xlim = c(0, 12), ylim = c(0.10, 10.35), expand = FALSE, clip = "off") +
   labs(title = "a   Cohort selection from MIMIC-IV v3.1 (2008-2022)") +
   theme_void(base_size = 7.5, base_family = "sans") +
   theme(
@@ -184,7 +160,6 @@ p1_flow <- ggplot() +
     plot.margin = margin(4, 4, 2, 4)
   )
 
-# Panel b: Clinical timeline schematic with generously padded zones and zero header overlap
 zones <- data.table(
   xmin = c(0.45, 2.55, 6.55),
   xmax = c(2.55, 6.55, 11.55),
@@ -199,7 +174,7 @@ milestones <- data.table(
   top_lbl = c(
     "Extubation\n(E)",
     "2 h after\nextubation",
-    "First support\nclue (C)",
+    "First support\ncue (C)",
     "Confirmation\n(T = Time Zero)",
     "6 h\npost-T",
     "72 h\npost-T",
@@ -214,7 +189,6 @@ p1_time <- ggplot() +
             linewidth = 0.45) +
   scale_fill_identity() +
   scale_color_identity() +
-  # Zone headers comfortably inside each box
   annotate("text", x = 1.50, y = 3.12, label = "0-2 h washout", fontface = "bold",
            size = 2.15, color = COL_TEXT, family = "sans") +
   annotate("text", x = 1.50, y = 2.28,
@@ -230,7 +204,6 @@ p1_time <- ggplot() +
   annotate("text", x = 9.05, y = 2.28,
            label = "6 h: 82/226 (36.3%) of 72-h events; 72 h: Primary composite\n7 d: Cumulative risk & ICU location; Day 28: Linked death & VFD",
            size = 1.95, color = COL_TEXT, lineheight = 1.15, family = "sans") +
-  # Main timeline axis arrow
   annotate("segment", x = 0.35, xend = 11.78, y = 1.22, yend = 1.22,
            color = COL_TEXT, linewidth = 0.72,
            arrow = arrow(length = unit(1.9, "mm"), type = "closed")) +
@@ -247,44 +220,30 @@ p1_time <- ggplot() +
             color = ifelse(milestones$is_t0, COL_BIPAP, COL_TEXT),
             lineheight = 1.10, family = "sans") +
   coord_cartesian(xlim = c(0, 12), ylim = c(0.05, 3.65), expand = FALSE, clip = "off") +
-  labs(title = "b   Clinical timeline separating pre-clue eligibility assessment from post-confirmation follow-up") +
+  labs(title = "b   Clinical timeline separating pre-cue eligibility assessment from post-confirmation follow-up") +
   theme_void(base_size = 7.5, base_family = "sans") +
   theme(
     plot.title = element_text(face = "bold", size = 8.4, color = COL_TEXT, hjust = 0, margin = margin(b = 3, l = 4)),
     plot.margin = margin(4, 4, 4, 4)
   )
 
-fig1 <- p1_flow / p1_time + plot_layout(heights = c(2.55, 1.05))
-
-width_mm <- 183
-h1_mm <- 166
-w1_in <- width_mm / 25.4
-h1_in <- h1_mm / 25.4
-
-
-f1_base <- file.path(fig_dir, "Figure_1_Cohort_Flow_and_Timeline_v2.9_Clinical")
-svglite(paste0(f1_base, ".svg"), width = w1_in, height = h1_in)
-print(fig1)
-dev.off()
-grDevices::cairo_pdf(paste0(f1_base, ".pdf"), width = w1_in, height = h1_in, family = "Arial")
-print(fig1)
-dev.off()
-agg_tiff(paste0(f1_base, ".tiff"), width = w1_in, height = h1_in, units = "in", res = 600)
-print(fig1)
-dev.off()
-agg_png(paste0(f1_base, ".png"), width = w1_in, height = h1_in, units = "in", res = 300)
-print(fig1)
-dev.off()
+fig1 <- p1_flow / p1_time + plot_layout(heights = c(2.48, 1.05))
+w1_in <- 183 / 25.4
+h1_in <- 162 / 25.4
+f1_base <- file.path(fig_dir, "Figure_1_Cohort_Flow_and_Timeline")
+svglite(paste0(f1_base, ".svg"), width = w1_in, height = h1_in); print(fig1); dev.off()
+grDevices::cairo_pdf(paste0(f1_base, ".pdf"), width = w1_in, height = h1_in, family = "Arial"); print(fig1); dev.off()
+agg_tiff(paste0(f1_base, ".tiff"), width = w1_in, height = h1_in, units = "in", res = 600); print(fig1); dev.off()
+agg_png(paste0(f1_base, ".png"), width = w1_in, height = h1_in, units = "in", res = 300); print(fig1); dev.off()
 
 # ==============================================================================
-# FIGURE 2: Simplified 0-168 h Cumulative Composite Risk + 15-pt Simultaneous Band
-#           + Compact ICU vs Outside-ICU Event-Free Observation Strip
+# MAIN FIGURE 2: 0-168 h Cumulative Risk + Simultaneous Band + ICU Strip
 # ==============================================================================
 cif_dt <- fread(file.path(res_dir, "mimic_bipap_ow_168h_curves_ci_v26.csv"))
 sim_dt <- fread(file.path(res_dir, "mimic_bipap_ow_168h_simband_v26.csv"))
 bi_out <- fread(file.path(res_dir, "mimic_primary_bipap_outcomes_v26.csv"))
 
-r_f72 <- bi_out[outcome_col == "fail_72h_prim"]
+r_f72 <- bi_out[outcome_col == "fail_72h_prim"][1L]
 r_6h  <- cif_dt[hour == 6L]
 r_72h <- cif_dt[hour == 72L]
 r_168 <- cif_dt[hour == 168L]
@@ -321,23 +280,17 @@ p2_curves <- ggplot(c_fail, aes(x = hour, y = pct, color = Arm, fill = Arm)) +
   scale_fill_manual(values  = c("BiPAP (n = 358)" = COL_BIPAP, "HFNC (n = 313)" = COL_HFNC), guide = "none") +
   scale_x_continuous(limits = c(0, 168), breaks = x_breaks, expand = x_expand) +
   scale_y_continuous(limits = c(0, 59.5), breaks = seq(0, 50, 10), expand = expansion(mult = c(0, 0.02))) +
-  labs(
-    title = "a   Overlap-weighted cumulative risk of corroborated airway event or linkable death",
-    x = NULL,
-    y = "Cumulative risk (%)",
-    color = NULL
-  ) +
+  labs(title = "a   Overlap-weighted cumulative risk of corroborated airway event or linkable death",
+       x = NULL, y = "Cumulative risk (%)", color = NULL) +
   theme_classic(base_size = 7.5, base_family = "sans") +
   theme(
     axis.line = element_line(linewidth = 0.38, color = COL_TEXT),
     axis.ticks = element_line(linewidth = 0.35, color = COL_TEXT),
     axis.text = element_text(size = 6.8, color = COL_TEXT),
     axis.title.y = element_text(size = 7.4, color = COL_TEXT, margin = margin(r = 4)),
-    legend.position = "top",
-    legend.justification = "left",
+    legend.position = "top", legend.justification = "left",
     legend.text = element_text(size = 7.2, face = "bold", color = COL_TEXT),
-    legend.margin = margin(0, 0, -2, 0),
-    legend.key.width = unit(16, "pt"),
+    legend.margin = margin(0, 0, -2, 0), legend.key.width = unit(16, "pt"),
     plot.title.position = "plot",
     plot.title = element_text(face = "bold", size = 8.2, color = COL_TEXT, margin = margin(b = 3)),
     plot.margin = margin(4, 8, 8.6, 6)
@@ -358,12 +311,8 @@ p2_rd <- ggplot(sim_dt, aes(x = hour, y = rd_pp)) +
   scale_fill_manual(values = c("15-time-point simultaneous 95% band" = COL_BAND)) +
   scale_x_continuous(limits = c(0, 168), breaks = x_breaks, expand = x_expand) +
   scale_y_continuous(limits = c(-18, 19.8), breaks = c(-15, -10, -5, 0, 5, 10, 15)) +
-  labs(
-    title = "b   Risk difference (BiPAP minus HFNC): pointwise 95% CIs (bars) and simultaneous band (shaded)",
-    x = "Hours after first documented modality confirmation (T)",
-    y = "Risk difference (pp)",
-    fill = NULL
-  ) +
+  labs(title = "b   Risk difference (BiPAP minus HFNC): pointwise 95% CIs (bars) and simultaneous band (shaded)",
+       x = "Hours after first documented modality confirmation (T)", y = "Risk difference (pp)", fill = NULL) +
   theme_classic(base_size = 7.5, base_family = "sans") +
   theme(
     axis.line = element_line(linewidth = 0.38, color = COL_TEXT),
@@ -379,65 +328,169 @@ p2_rd <- ggplot(sim_dt, aes(x = hour, y = rd_pp)) +
 
 obs_breaks <- c(0, 24, 48, 72, 120, 168)
 obs_sub <- cif_dt[hour %in% obs_breaks]
-obs_sub[, `:=`(
-  out_icu_n1 = atrisk_n1 - in_any_icu_n1,
-  out_icu_n0 = atrisk_n0 - in_any_icu_n0
-)]
+obs_sub[, `:=`(out_icu_n1 = atrisk_n1 - in_any_icu_n1, out_icu_n0 = atrisk_n0 - in_any_icu_n0)]
 obs_long <- rbindlist(list(
-  obs_sub[, .(hour, Row = "BiPAP in ICU (n)",      Arm = "BiPAP", lbl = as.character(in_any_icu_n1))],
-  obs_sub[, .(hour, Row = "BiPAP out of ICU (n)",  Arm = "BiPAP", lbl = as.character(out_icu_n1))],
-  obs_sub[, .(hour, Row = "HFNC in ICU (n)",       Arm = "HFNC",  lbl = as.character(in_any_icu_n0))],
-  obs_sub[, .(hour, Row = "HFNC out of ICU (n)",   Arm = "HFNC",  lbl = as.character(out_icu_n0))]
+  obs_sub[, .(hour, Row = "BiPAP in ICU (n)",     Arm = "BiPAP", lbl = as.character(in_any_icu_n1))],
+  obs_sub[, .(hour, Row = "BiPAP out of ICU (n)", Arm = "BiPAP", lbl = as.character(out_icu_n1))],
+  obs_sub[, .(hour, Row = "HFNC in ICU (n)",      Arm = "HFNC",  lbl = as.character(in_any_icu_n0))],
+  obs_sub[, .(hour, Row = "HFNC out of ICU (n)",  Arm = "HFNC",  lbl = as.character(out_icu_n0))]
 ))
-obs_long[, Row := factor(Row, levels = c(
-  "HFNC out of ICU (n)",
-  "HFNC in ICU (n)",
-  "BiPAP out of ICU (n)",
-  "BiPAP in ICU (n)"
-))]
+obs_long[, Row := factor(Row, levels = c("HFNC out of ICU (n)", "HFNC in ICU (n)", "BiPAP out of ICU (n)", "BiPAP in ICU (n)"))]
 
 p2_obs <- ggplot(obs_long, aes(x = hour, y = Row, label = lbl, color = Arm)) +
   geom_text(size = 2.25, fontface = "bold", family = "sans") +
   scale_color_manual(values = c("BiPAP" = COL_BIPAP, "HFNC" = COL_HFNC), guide = "none") +
   scale_x_continuous(limits = c(0, 168), breaks = obs_breaks, expand = x_expand) +
   coord_cartesian(clip = "off") +
-  labs(
-    title = "c   Event-free hospitalizations by location (leaving ICU lowers airway surveillance; not automatically event-free)",
-    x = NULL,
-    y = NULL
-  ) +
+  labs(title = "c   Event-free hospitalizations by location (leaving ICU lowers airway surveillance; not automatically event-free)",
+       x = NULL, y = NULL) +
   theme_minimal(base_size = 7.2, base_family = "sans") +
-  theme(
-    panel.grid = element_blank(),
-    axis.text.x = element_blank(),
-    axis.ticks = element_blank(),
-    axis.text.y = element_text(size = 6.5, face = "bold", color = COL_TEXT),
-    plot.title.position = "plot",
-    plot.title = element_text(face = "bold", size = 7.2, color = COL_MUTED, margin = margin(b = 2)),
-    plot.margin = margin(2, 8, 4, 6)
-  )
+  theme(panel.grid = element_blank(), axis.text.x = element_blank(), axis.ticks = element_blank(),
+        axis.text.y = element_text(size = 6.5, face = "bold", color = COL_TEXT),
+        plot.title.position = "plot", plot.title = element_text(face = "bold", size = 7.2, color = COL_MUTED, margin = margin(b = 2)),
+        plot.margin = margin(2, 8, 4, 6))
 
 fig2 <- p2_curves / p2_rd / p2_obs + plot_layout(heights = c(2.70, 1.95, 1.00))
+w2_in <- 183 / 25.4
+h2_in <- 158 / 25.4
+f2_base <- file.path(fig_dir, "Figure_2_Cumulative_Risk_and_Simultaneous_Band")
+svglite(paste0(f2_base, ".svg"), width = w2_in, height = h2_in); print(fig2); dev.off()
+grDevices::cairo_pdf(paste0(f2_base, ".pdf"), width = w2_in, height = h2_in, family = "Arial"); print(fig2); dev.off()
+agg_tiff(paste0(f2_base, ".tiff"), width = w2_in, height = h2_in, units = "in", res = 600); print(fig2); dev.off()
+agg_png(paste0(f2_base, ".png"), width = w2_in, height = h2_in, units = "in", res = 300); print(fig2); dev.off()
 
-h2_mm <- 158
-w2_in <- width_mm / 25.4
-h2_in <- h2_mm / 25.4
+# ==============================================================================
+# MAIN FIGURE 3: 22-Row Forest Plot — Core Sensitivities, Airway-Coding Contrast,
+#                Exploratory Subgroups & External eICU-CRD Context
+# ==============================================================================
+sens_dt <- fread(file.path(res_dir, "mimic_sensitivity_matrix_v26.csv"))
+sub_dt  <- fread(file.path(res_dir, "mimic_subgroups_v26.csv"))
+e_res   <- fread(file.path(res_dir, "eicu_stage2_outcomes_v26.csv"))
+pc_dt   <- fread(file.path(res_dir, "mimic_paired_coding_diff_v26.csv"))
+s2_json <- fromJSON(file.path(res_dir, "mimic_stage2_summary_v26.json"), simplifyVector = TRUE)
 
+pc_f72 <- pc_dt[grepl("Composite Failure", endpoint)][1L]
+s_f72  <- sens_dt[outcome_col == "fail_72h_prim"]
+aow_f  <- s2_json$aow_augmented_ow$fail_72h
 
-f2_base <- file.path(fig_dir, "Figure_2_Cumulative_Risk_and_Simultaneous_Band_v2.9_Clinical")
-svglite(paste0(f2_base, ".svg"), width = w2_in, height = h2_in)
-print(fig2)
-dev.off()
-grDevices::cairo_pdf(paste0(f2_base, ".pdf"), width = w2_in, height = h2_in, family = "Arial")
-print(fig2)
-dev.off()
-agg_tiff(paste0(f2_base, ".tiff"), width = w2_in, height = h2_in, units = "in", res = 600)
-print(fig2)
-dev.off()
-agg_png(paste0(f2_base, ".png"), width = w2_in, height = h2_in, units = "in", res = 300)
-print(fig2)
-dev.off()
+g1_lbl <- "1. Primary & Core\nClinical Sensitivities\n(MIMIC-IV)"
+g2_lbl <- "2. Airway-Coding\nSensitivity\n(MIMIC-IV)"
+g3_lbl <- "3. Exploratory\nSubgroups\n(Subgrp-Bal. OW)"
+g4_lbl <- "4. External\nMulti-Center\n(eICU-CRD)"
 
-cat("Successfully rendered Main Figure 1 and Main Figure 2 (PNG/SVG/PDF/TIFF)!\n")
+mk_s <- function(grp, ana, lbl, hi_lit = FALSE) {
+  r <- s_f72[analysis == ana][1L]
+  data.table(Group = grp, Label = lbl, n = r$n_nz, rd = r$rd_or_md, lo = r$ci_lo, hi = r$ci_hi, hi_lit = hi_lit)
+}
 
-step_done("Step_13_render_main_figures_1_and_2", .t_step_start, "outputs/figures/Figure_1* 与 Figure_2*")
+sub_rows <- rbindlist(list(
+  sub_dt[subgroup_var == "co2_3cat", .(
+    Group = g3_lbl,
+    Label = fifelse(level == "1_Hypercap",    "Baseline CO2: Hypercapnia (PaCO2 >= 45 / PvCO2 >= 50)",
+            fifelse(level == "2_NonHypercap", "Baseline CO2: Non-Hypercapnia", "Baseline CO2: Blood Gas Unmeasured")),
+    n = n, rd = fail72_rd, lo = fail72_lo, hi = fail72_hi, hi_lit = FALSE
+  )],
+  sub_dt[subgroup_var == "adm_cat", .(
+    Group = g3_lbl,
+    Label = fifelse(level == "1_Medical",           "Admission Service: Medical",
+            fifelse(level == "2_Surgical_Elective", "Admission Service: Elective Surgical", "Admission Service: Non-Elective/Urgent Surgical (Proxy)")),
+    n = n, rd = fail72_rd, lo = fail72_lo, hi = fail72_hi, hi_lit = FALSE
+  )],
+  sub_dt[subgroup_var == "night_lbl", .(
+    Group = g3_lbl,
+    Label = fifelse(level == "1_Night_21_05h", "Onset Timing: Nighttime (21:00-05:59)", "Onset Timing: Daytime (06:00-20:59)"),
+    n = n, rd = fail72_rd, lo = fail72_lo, hi = fail72_hi, hi_lit = FALSE
+  )]
+))
+
+mk_e <- function(ana, oc, lbl) {
+  r <- e_res[analysis == ana & outcome == oc][1L]
+  data.table(Group = g4_lbl, Label = lbl, n = r$n, rd = r$rd_pp, lo = r$hosp_ci_lo, hi = r$hosp_ci_hi, hi_lit = FALSE)
+}
+
+s0a_name  <- s_f72[grepl("^S0a_Primary", analysis)]$analysis[1L]
+s10a_name <- s_f72[grepl("^S10a_", analysis)]$analysis[1L]
+
+f_rows <- rbindlist(list(
+  mk_s(g1_lbl, s0a_name, "Primary: BiPAP (excl. CPAP) vs HFNC (Overlap Weighting)", TRUE),
+  data.table(Group = g1_lbl, Label = "Estimator: Augmented Overlap Weighting (AOW)",
+             n = r_f72$n, rd = aow_f$rd, lo = aow_f$ci_lo, hi = aow_f$ci_hi, hi_lit = FALSE),
+  mk_s(g1_lbl, "S0c_TrimmedIPTW_ATE [0.05,0.95]",         "Estimator: Trimmed Stabilized IPTW [0.05, 0.95] (ATE)"),
+  mk_s(g1_lbl, "S1a_Secondary_Total_NIV_vs_HFNC",         "Cohort: Secondary Total NIV (BiPAP + CPAP) vs HFNC"),
+  mk_s(g1_lbl, "S2a_Explicit_1A_227194_Only",             "Extubation Anchor: Explicit Procedure Only (227194)"),
+  mk_s(g1_lbl, "S4a_Strict_NoEarlyCue_C_eq_T",            "Timing: Simultaneous Cue and Confirmation (C = T)"),
+  mk_s(g1_lbl, "S5c_MultiPath_ge2_HighSpec (Pars)",       "Severity: At Least Two Physiological Entry Criteria"),
+  mk_s(g1_lbl, "S8_BiPAP_Label_Only_NoPairedParam (Pars)","Exposure: Explicit BiPAP Mask Label Only"),
+  mk_s(g1_lbl, "S7c_FIXED_2008_2019_CXR_FullEra_MissInd", "Imaging: 2008-2019 Era Adjusted for Pre-Cue CXR"),
+  mk_s(g2_lbl, s10a_name, "Uncorroborated Derived-Segment Rule (Between-Group RD)"),
+  data.table(Group = g2_lbl,
+             Label = "Within-Stay Paired Coding Shift (Uncorroborated minus Corroborated)",
+             n = r_f72$n, rd = pc_f72$paired_diff_naive_minus_acimv_pp, lo = pc_f72$paired_ci_lo, hi = pc_f72$paired_ci_hi,
+             hi_lit = TRUE),
+  sub_rows,
+  mk_e("eICU_Total_NIV_All26Hosp_Pars20",            "fail_lv1_72h", "eICU-CRD Total NIV, 26 Hospitals (Strict Level-1 Outcome)"),
+  mk_e("eICU_Total_NIV_All26Hosp_Pars20",            "fail_lv3_72h", "eICU-CRD Total NIV, 26 Hospitals (Guarded Level-3 Outcome)"),
+  mk_e("eICU_Strict_leT_BiPAP_19ContribHosp_Pars20", "fail_lv1_72h", "eICU-CRD Strict BiPAP, 19 Hospitals (Strict Level-1 Outcome)")
+))
+
+f_rows[, Label := factor(Label, levels = rev(Label))]
+fmt_f1 <- function(x) {
+  vapply(x, function(v) {
+    r <- sign(v) * floor(abs(v) * 10 + 0.5000001) / 10
+    if (abs(r) < 1e-9) "  0.0" else sprintf("%+5.1f", r)
+  }, character(1L))
+}
+f_rows[, stats_txt := sprintf("n=%-3d  %s (%s to %s)", n, fmt_f1(rd), fmt_f1(lo), fmt_f1(hi))]
+
+xmin_f <- min(f_rows$lo, -24, na.rm = TRUE) - 2
+xmax_f <- max(f_rows$hi,  35, na.rm = TRUE) + 2
+f_rows[, Group := factor(Group, levels = c(g1_lbl, g2_lbl, g3_lbl, g4_lbl))]
+f_rows[, estimand_kind := ifelse(grepl("^Within-Stay Paired", as.character(Label)), "PairedShift", "BetweenRD")]
+
+p3 <- ggplot(f_rows, aes(x = rd, y = Label, color = Group)) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey30", linewidth = 0.65) +
+  geom_vline(xintercept = r_f72$rd_or_md, linetype = "dotted", color = "#1F5A99", linewidth = 0.62) +
+  geom_errorbar(aes(xmin = lo, xmax = hi), orientation = "y", width = 0.28, linewidth = 0.72) +
+  geom_point(aes(size = hi_lit, shape = estimand_kind)) +
+  geom_text(aes(x = xmax_f + 2.5, label = stats_txt), hjust = 0, size = 3.15, color = "#111111", family = "mono") +
+  facet_grid(Group ~ ., scales = "free_y", space = "free_y", switch = "y") +
+  scale_size_manual(values = c("FALSE" = 2.4, "TRUE" = 3.6), guide = "none") +
+  scale_shape_manual(
+    values = c("BetweenRD" = 16, "PairedShift" = 18),
+    labels = c(
+      "BetweenRD"   = sprintf("Circles compare initial support groups (BiPAP/NIV minus HFNC, pp; dotted blue line = primary %+.2f pp)", r_f72$rd_or_md),
+      "PairedShift" = "Diamond quantifies the within-hospitalization change in risk difference when the airway rule changes (reference = 0)"
+    ),
+    name = NULL
+  ) +
+  guides(shape = guide_legend(ncol = 1)) +
+  scale_color_manual(values = c("#1F5A99", "#980043", "#5E4FA2", "#D95F02"), guide = "none") +
+  scale_x_continuous(limits = c(xmin_f, xmax_f + 46), breaks = seq(-20, 30, 10), expand = c(0.01, 0.01)) +
+  coord_cartesian(clip = "off") +
+  labs(
+    title = "Core Clinical Sensitivity Analyses, Airway-Coding Contrast, Exploratory Subgroups, and eICU-CRD Context",
+    subtitle = "72-hour composite risk difference or paired coding shift (pp) with 95% cluster-bootstrap CIs (B = 2,000); Table S6B reports subgroup ESS, residual |SMD|, and interaction P values; Table S8 presents external results",
+    x = "72-Hour Risk Difference or Paired Change in Risk Difference (Percentage Points)",
+    y = NULL
+  ) +
+  theme_classic(base_size = 10.2) +
+  theme(
+    strip.placement = "outside",
+    strip.background = element_rect(fill = "#F0F4F8", color = NA),
+    strip.text.y.left = element_text(angle = 0, face = "bold", size = 8.8, hjust = 0, lineheight = 1.12),
+    axis.text.y = element_text(size = 8.9, color = "grey15"),
+    legend.position = "bottom", legend.location = "plot", legend.justification = "left",
+    legend.text = element_text(size = 8.8),
+    plot.title.position = "plot",
+    plot.title = element_text(face = "bold", size = 11.4, hjust = 0),
+    plot.subtitle = element_text(size = 8.5, color = "grey30", hjust = 0),
+    plot.margin = margin(10, 14, 10, 10)
+  )
+
+f3_base <- file.path(fig_dir, "Figure_3_Sensitivity_Subgroup_and_eICU_Forest")
+svglite(paste0(f3_base, ".svg"), width = 13.4, height = 9.8); print(p3); dev.off()
+grDevices::cairo_pdf(paste0(f3_base, ".pdf"), width = 13.4, height = 9.8, family = "Arial"); print(p3); dev.off()
+agg_png(paste0(f3_base, ".png"), width = 13.4, height = 9.8, units = "in", res = 300); print(p3); dev.off()
+
+cat("Successfully rendered Main Figures 1, 2, and 3!\n")
+step_done("Step_12_render_main_figures_1_2_3", .t_step_start, "outputs/figures/Figure_1*, Figure_2*, Figure_3*")

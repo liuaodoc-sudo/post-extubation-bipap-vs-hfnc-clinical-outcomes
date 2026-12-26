@@ -1,13 +1,13 @@
 # ==============================================================================
-# Step_11_extract_trach_t0：PostgreSQL 深度只读审计：9 例气切时序、2 例重编码敏感性与 T=0 同秒设备分层
+# Step_10_extract_trach_t0：PostgreSQL 深度只读审计：9 例气切时序、2 例重编码敏感性与 T=0 同秒设备分层
 #
 # 【新手复现说明】
-#   - 连接数据库 : PostgreSQL mimiciv（只读）+ 读 Step_04 + Step_07 数据
+#   - 连接数据库 : PostgreSQL mimiciv（只读）+ 读 Step_03 + Step_06 数据
 #   - 参考 SQL   : sql/04_mimic_trach_and_t0.sql
-#   - 前置步骤   : Step_04 + Step_07
-#   - 对应图表   : Table S1-S2, S4, S9 / Table A1e, A5e, A8c-e
+#   - 前置步骤   : Step_03 + Step_06
+#   - 对应图表   : Table S2 / Table S3 / Table S7 (气切重编码敏感性)
 #   - 预计耗时   : 约 1-2 分钟
-#   - 成功标志   : 9/9 气切优先例具插管记录（7 插管在先 / 2 气切在先）；重编码 RD +1.16 pp；新增 83 例 = 26 (<T) + 57 (at T)
+#   - 成功标志   : 9/9 气切优先例具插管记录（7 插管在先 / 2 气切在先）；重编码 RD +1.16 pp
 #
 # 【两种零门槛运行方式】
 #   方式 1（最简单）：双击根目录 RUN_MENU.bat，在菜单里输入本步骤编号即可
@@ -36,7 +36,7 @@
 }
 source(.find_cfg())
 .t_step_start <- proc.time()[3]
-step_banner("Step_11_extract_trach_t0", "PostgreSQL 深度只读审计：9 例气切时序、2 例重编码敏感性与 T=0 同秒设备分层", "9/9 气切优先例具插管记录（7 插管在先 / 2 气切在先）；重编码 RD +1.16 pp；新增 83 例 = 26 (<T) + 57 (at T)")
+step_banner("Step_10_extract_trach_t0", "PostgreSQL 深度只读审计：9 例气切时序、2 例重编码敏感性与 T=0 同秒设备分层", "9/9 气切优先例具插管记录（7 插管在先 / 2 气切在先）；重编码 RD +1.16 pp")
 
 # ==============================================================================
 # 03c_extract_deep_pg_addenda_v26.R
@@ -426,4 +426,4 @@ out_path <- file.path(MS_DIR, "deep_pg_addenda_v26.json")
 write_json(out_obj, out_path, auto_unbox = TRUE, pretty = TRUE)
 cat("Saved deep read-only PostgreSQL addenda ->", out_path, "\n")
 
-step_done("Step_11_extract_trach_t0", .t_step_start, "outputs/manuscript_addenda/deep_pg_addenda_v26.json")
+step_done("Step_10_extract_trach_t0", .t_step_start, "outputs/manuscript_addenda/deep_pg_addenda_v26.json")

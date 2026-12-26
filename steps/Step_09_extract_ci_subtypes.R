@@ -1,12 +1,12 @@
 # ==============================================================================
-# Step_10_extract_ci_subtypes：只读提取各组 95% CI、204 例气道事件亚型、CO2 1-df 交互及 0-6 h 早期事件拆解
+# Step_09_extract_ci_subtypes：只读提取各组 95% CI、204 例气道事件亚型、CO2 1-df 交互及 0-6 h 拆解
 #
 # 【新手复现说明】
-#   - 连接数据库 : 无（只读 Step_04 + Step_07 数据）
+#   - 连接数据库 : 无（只读 Step_03 + Step_06 数据）
 #   - 参考 SQL   : 无
-#   - 前置步骤   : Step_04 + Step_07
-#   - 对应图表   : Main Table 2 各组 95% CI / Table S4-S6 / Table A4a, A8b
-#   - 预计耗时   : 约 2-4 分钟
+#   - 前置步骤   : Step_03 + Step_06
+#   - 对应图表   : Main Table 2 各组 95% CI / Table S3 / Table S4 / Table S5
+#   - 预计耗时   : 约 1-2 分钟
 #   - 成功标志   : 比特级复算误差 = 0；CO2 1-df 交互 -8.79 pp (P=0.457)；204 例气道事件分层完整
 #
 # 【两种零门槛运行方式】
@@ -36,7 +36,7 @@
 }
 source(.find_cfg())
 .t_step_start <- proc.time()[3]
-step_banner("Step_10_extract_ci_subtypes", "只读提取各组 95% CI、204 例气道事件亚型、CO2 1-df 交互及 0-6 h 早期事件拆解", "比特级复算误差 = 0；CO2 1-df 交互 -8.79 pp (P=0.457)；204 例气道事件分层完整")
+step_banner("Step_09_extract_ci_subtypes", "只读提取各组 95% CI、204 例气道事件亚型、CO2 1-df 交互及 0-6 h 拆解", "比特级复算误差 = 0；CO2 1-df 交互 -8.79 pp (P=0.457)；204 例气道事件分层完整")
 
 # 03b_extract_review_addenda_v26.R
 # Strictly READ-ONLY extraction from frozen analysis_v2.6/ objects into manuscript_v2.6/review_addenda_v26.json.
@@ -488,8 +488,6 @@ row_6h_prim <- data.table(
 early6h_subsets_dt <- rbindlist(list(
   row_6h_prim,
   run_6h_subset("S4a_CeqT_593",              d_bi[has_early_cue == FALSE],                        0.005, "full",         109L,      2.72),
-  run_6h_subset("S10b3_EarlierRule_588",     d_bi[in_v21_primary == TRUE],                        0.005, "full",         20261234L, -0.40),
-  run_6h_subset("S13b_CeqT_PairedChg_541",   d_bi[has_early_cue == FALSE & paired_change_ok==TRUE], 0.005, "full",       20261235L, 2.84),
   run_6h_subset("S5a_Near2h_Abnormal_503",   d_bi[near2h_abn == 1L],                              0.005, "parsimonious", 115L,      1.86)
 ))
 
@@ -518,4 +516,4 @@ out_path <- file.path(ms_dir, "review_addenda_v26.json")
 write_json(out_obj, out_path, auto_unbox = TRUE, pretty = TRUE)
 cat("Saved verified read-only review addenda ->", out_path, "\n")
 
-step_done("Step_10_extract_ci_subtypes", .t_step_start, "outputs/manuscript_addenda/review_addenda_v26.json")
+step_done("Step_09_extract_ci_subtypes", .t_step_start, "outputs/manuscript_addenda/review_addenda_v26.json")

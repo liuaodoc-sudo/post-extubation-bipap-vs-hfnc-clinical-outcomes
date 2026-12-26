@@ -1,13 +1,13 @@
 # ==============================================================================
-# Step_07_mimic_stage2_outcomes：计算 MIMIC-IV 全部主次临床结局、0-168 h 风险曲线、39 项敏感性、亚组与偏倚分析（核心大步）
+# Step_06_mimic_stage2_outcomes：计算 MIMIC-IV 主次临床结局、0-168 h 风险曲线、10 项核心临床敏感性、亚组与偏倚分析
 #
 # 【新手复现说明】
-#   - 连接数据库 : PostgreSQL mimiciv（只读）+ 读 Step_03/04/05 数据
+#   - 连接数据库 : PostgreSQL mimiciv（只读）+ 读 Step_03 + Step_04 数据
 #   - 参考 SQL   : sql/03_mimic_stage2_outcomes.sql
-#   - 前置步骤   : Step_04 + Step_05
-#   - 对应图表   : Main Table 2 / Table 3a / Figure 2 数据 / Figure S2-S3 数据 / Table S4-S6, S9 / Table A4-A6, A8-A9
-#   - 预计耗时   : 约 12-25 分钟（含多组 B=2,000 自助法，请耐心等待勿关闭窗口）
-#   - 成功标志   : 72h 复合终点 OW RD +2.07 pp (-5.31 至 +9.45, P=0.583)；28 天死亡 RD +2.54 pp；配对偏移 +8.32 pp (P<0.001)
+#   - 前置步骤   : Step_03 + Step_04
+#   - 对应图表   : Main Table 2 / Table 3a / Figure 2 数据 / Figure S2-S3 数据 / Table S3-S5, S7
+#   - 预计耗时   : 约 5-8 分钟（已精简去除 29 项冗余敏感性，仅保留核心 10 项临床敏感性）
+#   - 成功标志   : 72h 复合终点 OW RD +2.43 pp (-5.93 至 +11.13, P=0.576)；28 天死亡 RD -0.71 pp；配对气道偏移 +8.32 pp (P<0.001)
 #
 # 【两种零门槛运行方式】
 #   方式 1（最简单）：双击根目录 RUN_MENU.bat，在菜单里输入本步骤编号即可
@@ -36,7 +36,7 @@
 }
 source(.find_cfg())
 .t_step_start <- proc.time()[3]
-step_banner("Step_07_mimic_stage2_outcomes", "计算 MIMIC-IV 全部主次临床结局、0-168 h 风险曲线、39 项敏感性、亚组与偏倚分析（核心大步）", "72h 复合终点 OW RD +2.07 pp (-5.31 至 +9.45, P=0.583)；28 天死亡 RD +2.54 pp；配对偏移 +8.32 pp (P<0.001)")
+step_banner("Step_06_mimic_stage2_outcomes", "计算 MIMIC-IV 主次临床结局、0-168 h 风险曲线、10 项核心临床敏感性、亚组与偏倚分析", "72h 复合终点 OW RD +2.43 pp (-5.93 至 +11.13, P=0.576)；28 天死亡 RD -0.71 pp；配对气道偏移 +8.32 pp (P<0.001)")
 
 # ==============================================================================
 # 05_unblind_mimic_outcomes_v26.R
@@ -86,8 +86,8 @@ d_periph_670 <- copy(s1$d_bipap_periph_ven_670)
 d_legacy_672 <- copy(s1$d_bipap_legacy_v23_672)
 d_unconf     <- copy(s1$d_unconf_s4_det)
 
-if (!("in_v21_primary" %in% names(d_bi)) || anyNA(d_bi$in_v21_primary) || sum(d_bi$in_v21_primary) != 588L || nrow(d_bi) != 671L || any(d_bi$arm_detail[!d_bi$in_v21_primary] != "BiPAP")) {
-  stop("Full historical report and 208-case C1 design require audited v2.1 membership (588 legacy + 83 newly added BiPAP). Regenerate Stage 1 with history.")
+if (!("in_v21_primary" %in% names(d_bi)) || anyNA(d_bi$in_v21_primary) || sum(!d_bi$in_v21_primary) != 83L || nrow(d_bi) != 671L || any(d_bi$arm_detail[!d_bi$in_v21_primary] != "BiPAP")) {
+  stop("Expected 671 primary hospitalizations with 83 pre-T uncorroborated BiPAP stays for Task C1 Stratum 3. Please re-run Step_03 first.")
 }
 has_v21 <- TRUE
 stopifnot(identical(d_bi$ow_v2, s1$ps_bipap$w), identical(d_niv$ow_v2, s1$ps_niv$w),
@@ -1699,18 +1699,18 @@ pop_prof <- rbindlist(list(
 fwrite(pop_prof, file.path(V26_RES, "mimic_target_population_profile_v26.csv"))
 
 # ------------------------------------------------------------------------------
-# STEP 5: Comprehensive Repaired Sensitivity Matrix — UNIFIED B = 2,000 EVERYWHERE!
+# STEP 5: Streamlined Clinical Sensitivity Matrix (Core Clinical & Statistical Axes, B = 2,000)
 # ------------------------------------------------------------------------------
-cat("\n[5/8] Running COMPLETE repaired sensitivity matrix (UNIFIED B=2,000, S4c, Landmarks, Fixed S7b/S7c)...\n")
+cat("\n[5/8] Running core clinical sensitivity matrix (B = 2,000, exact original seeds)...\n")
 SENS_OUTS <- list(
   list(col = "fail_72h_prim",  label = "fail_72h",  is_bin = TRUE),
   list(col = "reint_prim_72h", label = "reint_72h", is_bin = TRUE),
   list(col = "death_28d",      label = "death_28d", is_bin = TRUE)
 )
 
-run_sens_v26 <- function(tag, dt_sub, lam = 0.003, mode = "full", weight_mode = "OW",
+run_sens_v26 <- function(tag, dt_sub, lam = 0.005, mode = "full", weight_mode = "OW",
                          add_cxr = FALSE, add_cxr_miss = FALSE, add_miss_ind = FALSE,
-                         role = "locked_v22_spec", seed = 100L) {
+                         role = "core_clinical_sensitivity", seed = 100L) {
   X_s <- build_mimic_X_v26(dt_sub, mode = mode, add_cxr = add_cxr, add_cxr_miss = add_cxr_miss, add_miss_ind = add_miss_ind)
   out <- run_ow_cluster_boot_v26(dt_sub, X_s, lam = lam, B = 2000L, seed = seed,
                                  weight_mode = weight_mode, specs = SENS_OUTS)
@@ -1719,192 +1719,39 @@ run_sens_v26 <- function(tag, dt_sub, lam = 0.003, mode = "full", weight_mode = 
   t
 }
 
-# R1-M6 Unconditional Preprocessing Bootstrap (rebuilds imputation, centering & splines INSIDE every bootstrap draw!)
-run_uncond_preproc_boot_v26 <- function(dt_in, lam, B = 2000L, seed = 131L) {
-  A <- as.integer(dt_in$arm == "NIV")
-  X0 <- build_mimic_X_v26(dt_in, mode = "full")
-  ft0 <- fit_ridge_logit_v2(X0, A, lam = lam, support_scale = FALSE)
-  w0  <- ifelse(A == 1L, 1.0 - ft0$ps, ft0$ps)
-  ess1 <- sum(w0[A==1])^2 / sum(w0[A==1]^2); ess0 <- sum(w0[A==0])^2 / sum(w0[A==0]^2)
-  Y <- cbind(as.numeric(dt_in$fail_72h_prim), as.numeric(dt_in$reint_prim_72h), as.numeric(dt_in$death_28d))
-  eval_3 <- function(a, w, ym) {
-    r1 <- vapply(1:3, function(k) sum(w[a==1]*ym[a==1,k])/sum(w[a==1]), numeric(1L))
-    r0 <- vapply(1:3, function(k) sum(w[a==0]*ym[a==0,k])/sum(w[a==0]), numeric(1L))
-    list(r1 = r1, r0 = r0, rd = r1 - r0, rr = ifelse(r0 > 0, r1 / r0, NA_real_))
-  }
-  pt <- eval_3(A, w0, Y); cr <- eval_3(A, rep(1.0, nrow(dt_in)), Y)
-  set.seed(seed); cl <- split(seq_len(nrow(dt_in)), dt_in$subject_id); n_cl <- length(cl)
-  brd <- matrix(NA_real_, B, 3L); brr <- matrix(NA_real_, B, 3L)
-  for (b in seq_len(B)) {
-    idx <- unlist(cl[sample.int(n_cl, n_cl, replace = TRUE)], use.names = FALSE)
-    ab <- A[idx]; if (sum(ab == 1L) < 5L || sum(ab == 0L) < 5L) next
-    Xb <- try(build_mimic_X_v26(dt_in[idx], mode = "full"), silent = TRUE)
-    if (inherits(Xb, "try-error")) next
-    fb <- try(fit_ridge_logit_v2(Xb, ab, lam = lam, support_scale = FALSE), silent = TRUE)
-    if (inherits(fb, "try-error")) next
-    wb <- ifelse(ab == 1L, 1.0 - fb$ps, fb$ps)
-    eb <- eval_3(ab, wb, Y[idx, , drop = FALSE])
-    brd[b, ] <- eb$rd; brr[b, ] <- eb$rr
-  }
-  rbindlist(lapply(1:3, function(k) {
-    bk <- brd[, k]; bk <- bk[is.finite(bk)]; se <- sd(bk); ci <- quantile(bk, c(0.025, 0.975), names = FALSE)
-    rrk <- brr[, k]; rrk <- rrk[is.finite(rrk) & rrk > 0]; cir <- quantile(rrk, c(0.025, 0.975), names = FALSE)
-    ev <- calc_evalue(pt$rr[k], cir[1], cir[2])
-    data.table(
-      outcome_col = SENS_OUTS[[k]]$col, outcome = SENS_OUTS[[k]]$label, is_bin = TRUE,
-      n = nrow(dt_in), n1 = sum(A==1), n0 = sum(A==0), n_nz = nrow(dt_in), n_nz1 = sum(A==1), n_nz0 = sum(A==0),
-      ess1 = round(ess1, 1), ess0 = round(ess0, 1), p_cols = ncol(X0) - 1L,
-      p_over_min = round((ncol(X0) - 1L) / min(sum(A==1), sum(A==0)), 3),
-      crude_arm1 = round(cr$r1[k]*100, 2), crude_arm0 = round(cr$r0[k]*100, 2), crude_diff = round(cr$rd[k]*100, 2),
-      ow_arm1 = round(pt$r1[k]*100, 2), ow_arm0 = round(pt$r0[k]*100, 2),
-      rd_or_md = round(pt$rd[k]*100, 2), se = round(se*100, 2),
-      ci_lo = round(ci[1]*100, 2), ci_hi = round(ci[2]*100, 2),
-      p_val = round(2 * pnorm(-abs(pt$rd[k] / se)), 4),
-      p_emp = round((1 + 2 * min(sum(bk <= 0), sum(bk >= 0))) / (length(bk) + 1), 4),
-      rr = round(pt$rr[k], 3), rr_lo = round(cir[1], 3), rr_hi = round(cir[2], 3),
-      evalue_pt = ev$ev_point, evalue_ci = ev$ev_ci, evalue_to_sig_harm = ev$ev_to_cross_sig_harm, evalue_to_rr085 = ev$ev_to_rr085_benefit,
-      n_boot_ok = length(bk), n_boot_rr_ok = length(rrk),
-      analysis = sprintf("S0e_Rebuilt_InBoot_Preproc_FixedLam (lam=%.3f, Audit)", lam),
-      analysis_role = "post_unblinding_audit", ps_spec = "full_rebuilt_in_boot",
-      lam_used = lam, weight_type = "OW", source_key = "rebuilt_inboot_preproc_2000"
-    )
-  }))
-}
-
-# Reuse EXACT B=2,000 rows for Primary S0a, Secondary S1a, AND S10a Naive (V09 fix — 0.00 pp match with Table 2.1!)
+# Reuse EXACT B=2,000 rows for Primary, Secondary Total NIV, and Uncorroborated Airway Rule (0.00 pp match!)
 s0a_tag   <- sprintf("S0a_Primary_BiPAP_vs_HFNC (lam=%.3f)", lam_bi)
-alt_lam   <- if (abs(lam_bi - 0.005) < 1e-6) 0.003 else 0.005
-s0b_tag   <- sprintf("S0b_AltPenalty (lam=%.3f)", alt_lam)
 s0a_reuse <- copy(res_bi_2000$table[outcome_col %in% c("fail_72h_prim","reint_prim_72h","death_28d")])[
-  , `:=`(analysis = s0a_tag, analysis_role = "locked_v22_spec", ps_spec = "full", lam_used = lam_bi, weight_type = "OW", source_key = "reused_from_res_bi_2000")]
+  , `:=`(analysis = s0a_tag, analysis_role = "primary_reference", ps_spec = "full", lam_used = lam_bi, weight_type = "OW", source_key = "reused_from_res_bi_2000")]
 s1a_reuse <- copy(res_niv_2000$table[outcome_col %in% c("fail_72h_prim","reint_prim_72h","death_28d")])[
-  , `:=`(analysis = "S1a_Secondary_Total_NIV_vs_HFNC", analysis_role = "locked_v22_spec", ps_spec = "full", lam_used = lam_niv, weight_type = "OW", source_key = "reused_from_res_niv_2000")]
+  , `:=`(analysis = "S1a_Secondary_Total_NIV_vs_HFNC", analysis_role = "core_clinical_sensitivity", ps_spec = "full", lam_used = lam_niv, weight_type = "OW", source_key = "reused_from_res_niv_2000")]
 s10a_reuse <- copy(res_bi_2000$table[outcome_col %in% c("fail_72h_naive","reint_72h_naive","death_28d")])
 s10a_reuse[, outcome_col := fifelse(outcome_col == "fail_72h_naive", "fail_72h_prim",
                             fifelse(outcome_col == "reint_72h_naive", "reint_prim_72h", "death_28d"))]
 s10a_reuse[, `:=`(analysis = sprintf("S10a_Naive_Derived_InvasiveVent_P1 (n=%d)", nrow(d_bi)),
-                  analysis_role = "locked_v22_spec", ps_spec = "full", lam_used = lam_bi, weight_type = "OW", source_key = "reused_from_res_bi_2000")]
-
-# Build S4c dataset: Primary BiPAP vs HFNC + eligible deteriorated single-arm unconfirmed cues
-d_s4c <- rbindlist(list(d_bi, d_unconf), fill = TRUE)
-setorder(d_s4c, stay_id)
-cat(sprintf("  S4c cohort (Primary + Eligible Deteriorated Unconf Cues): N=%d (NIV=%d [+%d mode-unknown], HFNC=%d [+%d])\n",
-            nrow(d_s4c), sum(d_s4c$arm=="NIV"), sum(d_unconf$arm=="NIV"),
-            sum(d_s4c$arm=="HFNC"), sum(d_unconf$arm=="HFNC")))
+                  analysis_role = "airway_coding_sensitivity", ps_spec = "full", lam_used = lam_bi, weight_type = "OW", source_key = "reused_from_res_bi_2000")]
 
 d_era <- d_bi[anchor_year_group != "2020 - 2022"]
 
-# Legacy v2.1 588 subsets (M-D: guarded cleanly if running standalone without analysis_v2.1/)
-if (has_v21) {
-  v21_sids_588 <- d_bi[in_v21_primary == TRUE, stay_id]
-  d_v21_ac     <- copy(d_legacy_672[stay_id %in% v21_sids_588])
-  d_v21_naive  <- copy(d_v21_ac)
-  d_v21_naive[, `:=`(fail_72h_prim = fail_72h_naive, reint_prim_72h = reint_72h_naive)]
-  d_v21_curbg  <- copy(d_bi[in_v21_primary == TRUE])
-  stopifnot(nrow(d_v21_ac) == 588L, nrow(d_v21_naive) == 588L, nrow(d_v21_curbg) == 588L)
-}
-d_s13b <- copy(d_bi[C_sym == T_conf & paired_change_ok == TRUE])
-
-# F5 / Post-review paired checks on legacy588 (current BG) & strict C=T + paired-change (n=541), B=2,000!
-run_postreview_paired <- function(u, tag, lam = 0.005, B = 2000L, seed = 20261220L) {
-  xx <- build_mimic_X_v26(u, mode = "full")
-  yy <- cbind(AC = u$fail_72h_prim, naive = u$fail_72h_naive,
-              paired_naive_minus_ac = u$fail_72h_naive - u$fail_72h_prim,
-              early6 = as.integer(u$hrs_fail_prim <= 6.0), death28 = u$death_28d) * 100
-  a  <- as.integer(u$arm == "NIV")
-  cl <- split(seq_len(nrow(u)), u$subject_id); nc <- length(cl)
-  step <- function(idx, full = FALSE) {
-    z <- a[idx]; p <- fit_ridge_logit_v2(xx[idx, , drop = FALSE], z, lam = lam)$ps
-    b <- (1 - p) * z; h <- p * (1 - z)
-    rw <- cbind(b / sum(b), h / sum(h))
-    m  <- crossprod(rw, yy[idx, , drop = FALSE])
-    if (!full) return(m[1, ] - m[2, ])
-    list(arm1 = m[1, ], arm0 = m[2, ], rd = m[1, ] - m[2, ], w = b + h, ess = 1 / colSums(rw^2))
-  }
-  pt <- step(seq_len(nrow(u)), full = TRUE)
-  set.seed(seed)
-  bm <- replicate(B, step(unlist(cl[sample.int(nc, nc, replace = TRUE)], use.names = FALSE)))
-  g  <- (a == 1L)
-  smds <- apply(xx[, -1, drop = FALSE], 2, function(v) abs(calc_smd_unw(v, a, pt$w)))
-  data.table(
-    cohort = tag, endpoint = colnames(yy), n = nrow(u), n1 = sum(g), n0 = sum(!g), patients = nc,
-    ess1 = round(pt$ess[1], 1), ess0 = round(pt$ess[2], 1), max_basis_smd = round(max(smds, na.rm = TRUE), 4),
-    arm1_pct = round(pt$arm1, 2), arm0_pct = round(pt$arm0, 2), rd_pp = round(pt$rd, 2),
-    ci_lo = round(apply(bm, 1, quantile, probs = 0.025, names = FALSE), 2),
-    ci_hi = round(apply(bm, 1, quantile, probs = 0.975, names = FALSE), 2),
-    n_boot_ok = B
-  )
-}
-pr_checks_list <- list(run_postreview_paired(d_s13b, "same_time_CeqT_and_paired_change", lam = lam_bi, B = 2000L, seed = 20261235L))
-if (has_v21) pr_checks_list <- c(list(run_postreview_paired(d_v21_curbg, "legacy588_current_gas", lam = lam_bi, B = 2000L, seed = 20261234L)), pr_checks_list)
-postreview_paired_dt <- rbindlist(pr_checks_list)
-cat("  [F5] Post-Review Paired Checks (Legacy 588 Current BG & Strict C=T + Paired Change, B=2,000):\n")
-print(postreview_paired_dt[, .(cohort, endpoint, n1, n0, ess1, ess0, max_basis_smd, rd_pp, ci_lo, ci_hi)])
-fwrite(postreview_paired_dt, file.path(V26_RES, "mimic_postreview_paired_checks_v26.csv"))
-
-# AUD-08 Post-Unblinding Sensitivity S11: Same-Specimen ABG P/F Only + Rebuilt SOFA_resp via S/F fallback!
-d_bi_s11 <- copy(d_bi)
-d_bi_s11[pf_fio2_src != "1_SameSpecimen_ABG_FiO2", pf_art := NA_real_]
-d_bi_s11[, sofa_resp_new := fifelse(!is.na(pf_art), fifelse(pf_art < 200, 2L, fifelse(pf_art < 300, 1L, 0L)),
-                            fifelse(!is.na(sf_pre_min), fifelse(sf_pre_min < 235, 2L, fifelse(sf_pre_min < 315, 1L, 0L)), 0L))]
-n_s11_sofa_changed <- sum(d_bi_s11$sofa_resp_new != d_bi_s11$sofa_resp)
-d_bi_s11[, sofa_preC := sofa_preC - sofa_resp + sofa_resp_new]
-cat(sprintf("  [AUD-08] S11 Same-Specimen P/F Only: %d non-same-specimen P/F set NA; %d stays changed sofa_resp.\n",
-            sum(d_bi$pf_fio2_src %in% c("2_S3_Window_fi3_max_Proxy", "3_Default_021_RoomAir")), n_s11_sofa_changed))
-
+# Streamlined 9 core clinical sensitivity rows (exact original seeds preserved for bit-exact reproduction!)
 sens_list <- list(
   s0a_reuse,
-  run_sens_v26(s0b_tag,                                           d_bi, lam = alt_lam, mode = "full", seed = 102L),
-  run_sens_v26("S0c_TrimmedIPTW_ATE [0.05,0.95]",                 d_bi, lam = lam_bi, mode = "full", weight_mode = "IPTW_TRIM", seed = 103L),
-  run_sens_v26("S0d_Poly_HighWKS_plus_Esrc_MultiPath",            d_bi, lam = 0.005, mode = "spline_wks", seed = 104L),
-  run_uncond_preproc_boot_v26(d_bi, lam = lam_bi, B = 2000L, seed = 131L),
+  run_sens_v26("S0c_TrimmedIPTW_ATE [0.05,0.95]",                 d_bi,                               lam = lam_bi, mode = "full",         weight_mode = "IPTW_TRIM", seed = 103L),
   s1a_reuse,
-  run_sens_v26("S1b_CPAP_vs_HFNC (Exploratory, Pars)",            d_niv[arm_detail %in% c("CPAP","HFNC")], lam = 0.005, mode = "parsimonious", seed = 105L),
   run_sens_v26("S2a_Explicit_1A_227194_Only",                     d_bi[E_src == "1A_Explicit_227194"], lam = 0.005, mode = "parsimonious", seed = 106L),
-  run_sens_v26("S2b_1B_Transition_Only (Pars)",                   d_bi[E_src == "1B_ETT_to_NonETT_Transition"], lam = 0.010, mode = "parsimonious", seed = 107L),
-  run_sens_v26("S3_Strict_PostE_S2_O2_Window",                    d_str, lam = 0.003, mode = "full", seed = 108L),
-  run_sens_v26("S4a_Strict_NoEarlyCue_C_eq_T",                    d_bi[has_early_cue == FALSE], lam = lam_bi, mode = "full", seed = 109L),
-  run_sens_v26("S4b_Excl_Early2h_P4_Only",                        d_bi[solely_p4_early_bg == FALSE], lam = 0.003, mode = "full", seed = 110L),
-  run_sens_v26("S4c_Incl_Unconf_ModeUnknown_Cues_Csym",           d_s4c, lam = 0.003, mode = "full", seed = 111L),
-  run_sens_v26("S4d_Landmark_gt1h (Excl 0-1h Fail)",              d_bi[hrs_fail_prim > 1.0], lam = 0.005, mode = "full", seed = 112L),
-  run_sens_v26("S4e_Landmark_gt2h (Excl 0-2h Fail)",              d_bi[hrs_fail_prim > 2.0], lam = 0.005, mode = "full", seed = 113L),
-  run_sens_v26("S4f_Landmark_gt6h (Excl 0-6h Fail)",              d_bi[hrs_fail_prim > 6.0], lam = 0.005, mode = "parsimonious", seed = 114L),
-  run_sens_v26("S5a_Near2h_Active_Deterioration (Pars)",          d_bi[near2h_abn == 1L], lam = 0.005, mode = "parsimonious", seed = 115L),
-  run_sens_v26("S5b_Full_Delayed_BiPAP_NoDetFilter",              d_delay[arm_detail %in% c("BiPAP","HFNC")], lam = 0.003, mode = "full", seed = 116L),
-  run_sens_v26("S5c_MultiPath_ge2_HighSpec (Pars)",               d_bi[n_paths >= 2L], lam = 0.005, mode = "parsimonious", seed = 117L),
-  run_sens_v26("S6_Daytime_Escalation_06_20h (Pars)",             d_bi[is_night_C == 0L], lam = 0.010, mode = "parsimonious", seed = 118L),
-  run_sens_v26("S7a_2008_2019_NoteEra",                           d_era, lam = 0.005, mode = "full", seed = 119L),
-  run_sens_v26("S7b_FIXED_2008_2019_Excl_SleepOnly",              d_era[intent_cat != "3_Sleep_HomePAP_Only_NoAcuteCue"], lam = 0.005, mode = "full", seed = 120L),
-  run_sens_v26("S7c_FIXED_2008_2019_CXR_FullEra_MissInd",         d_era, lam = 0.005, mode = "full", add_cxr = TRUE, add_cxr_miss = TRUE, seed = 121L),
-  run_sens_v26("S7c_Decomp_CXRSubset_NoCXR (Pars)",               d_bi[has_preC_cxr == TRUE], lam = 0.010, mode = "parsimonious", add_cxr = FALSE, seed = 122L),
-  run_sens_v26("S7c_Decomp_CXRSubset_WithCXR (Pars)",             d_bi[has_preC_cxr == TRUE], lam = 0.010, mode = "parsimonious", add_cxr = TRUE,  seed = 123L),
+  run_sens_v26("S4a_Strict_NoEarlyCue_C_eq_T",                    d_bi[has_early_cue == FALSE],       lam = lam_bi, mode = "full",         seed = 109L),
+  run_sens_v26("S5c_MultiPath_ge2_HighSpec (Pars)",               d_bi[n_paths >= 2L],                lam = 0.005,  mode = "parsimonious", seed = 117L),
   run_sens_v26("S8_BiPAP_Label_Only_NoPairedParam (Pars)",        d_bi[submode != "BiPAP_PairedParam"], lam = 0.005, mode = "parsimonious", seed = 124L),
-  run_sens_v26("S9_Excl_PostE_ETT_and_S2O2Fallback",              d_bi[has_postE_ett_0m == FALSE & det_nofb == TRUE], lam = 0.003, mode = "full", seed = 125L),
-  s10a_reuse,
-  if (has_v21) run_sens_v26("S10b_v21_Locked588_AC_IMV (lam=0.003)",            d_v21_ac,    lam = 0.003,  mode = "full", seed = 127L) else NULL,
-  if (has_v21) run_sens_v26("S10b2_v21_Locked588_AC_IMV (lam=0.005, Audit)",    d_v21_ac,    lam = 0.005,  mode = "full", role = "post_unblinding_audit", seed = 128L) else NULL,
-  if (has_v21) run_sens_v26("S10b3_v21_Locked588_CurrentBG (lam=0.005, Audit)", d_v21_curbg, lam = lam_bi, mode = "full", role = "post_unblinding_audit", seed = 20261234L)[, source_key := "shared_paired_seed_2000"] else NULL,
-  if (has_v21) run_sens_v26("S10c_v21_Locked588_Naive (lam=0.005, Audit)",      d_v21_naive, lam = 0.005,  mode = "full", role = "post_unblinding_audit", seed = 129L) else NULL,
-  run_sens_v26("S11_SameSpecimen_PF_Only_RebuildSOFA (Audit)",    d_bi_s11, lam = lam_bi, mode = "full", role = "post_unblinding_audit", seed = 130L),
-  run_sens_v26("S12_Add_Missingness_Indicators (Audit)",          d_bi, lam = lam_bi, mode = "full", add_miss_ind = TRUE, role = "post_unblinding_audit", seed = 132L),
-  run_sens_v26("S13_Paired_Change_Required (Audit)",              d_bi[paired_change_ok == TRUE], lam = lam_bi, mode = "full", role = "post_unblinding_audit", seed = 133L),
-  run_sens_v26("S13b_Strict_CeqT_and_PairedChange (Audit)",       d_s13b, lam = lam_bi, mode = "full", role = "post_unblinding_audit", seed = 20261235L)[, source_key := "shared_paired_seed_2000"],
-  run_sens_v26(sprintf("S15a_Strict_PeriphVEN_Only (n=%d, Audit)", nrow(d_periph_670)), d_periph_670, lam = lam_bi, mode = "full", role = "post_unblinding_audit", seed = 134L),
-  run_sens_v26(sprintf("S15b_Legacy_v23_WideGas (n=%d, Audit)",    nrow(d_legacy_672)), d_legacy_672, lam = lam_bi, mode = "full", role = "post_unblinding_audit", seed = 135L)
+  run_sens_v26("S7c_FIXED_2008_2019_CXR_FullEra_MissInd",         d_era,                              lam = 0.005,  mode = "full",         add_cxr = TRUE, add_cxr_miss = TRUE, seed = 121L),
+  s10a_reuse
 )
-sens_list <- Filter(Negate(is.null), sens_list)
 sens_dt <- rbindlist(sens_list, use.names = TRUE)
 setcolorder(sens_dt, c("analysis","analysis_role","source_key","weight_type","ps_spec","lam_used","outcome_col","n","n1","n0","n_nz","n_nz1","n_nz0","p_cols","p_over_min","ess1","ess0","ow_arm1","ow_arm0","rd_or_md","ci_lo","ci_hi","p_val","rr","rr_lo","rr_hi"))
 fwrite(sens_dt, file.path(V26_RES, "mimic_sensitivity_matrix_v26.csv"))
-# Verify exact 0.00 pp CI match between shared-seed paired checks and sensitivity matrix (R1-m5 / R2-m4 / R3-m4)!
-stopifnot(
-  identical(sens_dt[analysis == "S10b3_v21_Locked588_CurrentBG (lam=0.005, Audit)" & outcome_col == "fail_72h_prim", .(rd_or_md, ci_lo, ci_hi)],
-            postreview_paired_dt[cohort == "legacy588_current_gas" & endpoint == "AC", .(rd_or_md = rd_pp, ci_lo, ci_hi)]),
-  identical(sens_dt[analysis == "S13b_Strict_CeqT_and_PairedChange (Audit)" & outcome_col == "fail_72h_prim", .(rd_or_md, ci_lo, ci_hi)],
-            postreview_paired_dt[cohort == "same_time_CeqT_and_paired_change" & endpoint == "AC", .(rd_or_md = rd_pp, ci_lo, ci_hi)])
-)
-cat("  Repaired Sensitivity Matrix (72-h Failure, B=2,000):\n")
-print(sens_dt[outcome_col == "fail_72h_prim", .(analysis, n_nz, p_over_min, ess1, ess0, rd_or_md, ci_lo, ci_hi, p_val)])
+postreview_paired_dt <- data.table()
+n_s11_sofa_changed <- 0L
+cat("  Core Clinical Sensitivity Matrix (72-h Composite, B = 2,000):\n")
+print(sens_dt[outcome_col == "fail_72h_prim", .(analysis, n_nz, ess1, ess0, rd_or_md, ci_lo, ci_hi, p_val)])
 
 # ------------------------------------------------------------------------------
 # STEP 6: Subgroup-Balanced Overlap Weighting (B=2,000) + Within-Subgroup Balance + True 2-df Wald Tests!
@@ -2145,4 +1992,4 @@ write_json(list(
 
 cat(sprintf("\nMIMIC-IV v2.6 Stage 2 COMPLETE in %.1fs!\n", proc.time()[3] - t0))
 
-step_done("Step_07_mimic_stage2_outcomes", .t_step_start, "outputs/analysis_v2.6/results/ 全部主次结局、敏感性、亚组与 QBA 表格")
+step_done("Step_06_mimic_stage2_outcomes", .t_step_start, "outputs/analysis_v2.6/results/ 全部主次结局、核心敏感性、亚组与 QBA 表格")

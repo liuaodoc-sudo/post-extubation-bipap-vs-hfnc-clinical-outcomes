@@ -113,7 +113,7 @@ check_one_db <- function(key) {
     if (!is.null(dn)) {
       cat(sprintf("         mimiciv_note.discharge      : %s 份出院小结\n", dn$n_disch))
     } else {
-      cat("         [警告] 未检测到 mimiciv_note.discharge，Step_05 病历与胸片审计需要 MIMIC-IV-Note v2.2！\n")
+      cat("         [警告] 未检测到 mimiciv_note.discharge，Step_04 病历与胸片审计需要 MIMIC-IV-Note v2.2！\n")
     }
     if (as.integer(vm$n_rows) == 144812L && as.integer(vm$n_stays) == 70802L) {
       cat("         [精确匹配] 本地 MIMIC 派生表与论文冻结快照完全一致！\n")
@@ -128,17 +128,17 @@ ok_m <- check_one_db("mimic")
 ok_e <- check_one_db("eicu")
 ok_s <- check_one_db("sicdb")
 
-cat("\n[3/4] 检查 Step_09 双医师判读表状态...\n")
+cat("\n[3/4] 检查 Step_08 双医师判读表状态...\n")
 req4 <- c("C1_reader1.csv", "C1_reader2.csv", "C2_reader1.csv", "C2_reader2.csv")
 req6 <- c(req4, "C1_reader3.csv", "C2_reader3.csv")
 n_found6 <- sum(file.exists(file.path(ADJ_REAL_FORMS_DIR, req6)))
 cat(sprintf("  检测目录：%s（已检测到 %d/6 份医师判读表）\n", ADJ_REAL_FORMS_DIR, n_found6))
 if (n_found6 == 6L) {
-  cat("  [OK] 全部 6 份医师判读表就绪，Step_09 将计算真实三医师仲裁结果（Table 3 / S7 / S8）！\n")
+  cat("  [OK] 全部 6 份医师判读表就绪，Step_08 将计算真实三医师仲裁结果（Table 3 / Table S6）！\n")
 } else if (all(file.exists(file.path(ADJ_REAL_FORMS_DIR, req4)))) {
-  cat("  [提示] 已检测到两位医师完成表（缺医师 3 仲裁表），Step_09 将自动导出分歧病例表。\n")
+  cat("  [提示] 已检测到两位医师完成表（缺医师 3 仲裁表），Step_08 将自动导出分歧病例表。\n")
 } else {
-  cat("  [正常] 公开代码包默认不含受保护的医师原始表。运行 Step_09 时会自动生成盲态任务包并执行引擎自检。\n")
+  cat("  [正常] 公开代码包默认不含受保护的医师原始表。运行 Step_08 时会自动生成盲态任务包并执行引擎自检。\n")
 }
 
 cat("\n[4/4] 检查输出目录权限...\n")

@@ -1,6 +1,6 @@
 -- ============================================================================
 -- sql/03_mimic_stage2_outcomes_and_rsi.sql
--- 【数据库：mimiciv｜对应 R 脚本：steps/Step_07_mimic_stage2_outcomes.R】
+-- 【数据库：mimiciv｜对应 R 脚本：steps/Step_06_mimic_stage2_outcomes.R】
 -- 说明：全部 8 条查询均为标准可执行只读 PostgreSQL SQL（无占位符）。
 --       按 hadm_id 覆盖本次住院的全部 ICU stay（cand_hosp_stays CTE）；
 --       R 端严格在 > T_conf 判定结局、跨 T 截断与生成盲态 C1 时间线。

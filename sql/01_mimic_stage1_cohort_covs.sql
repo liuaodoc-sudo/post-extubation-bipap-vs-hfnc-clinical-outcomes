@@ -1,13 +1,13 @@
 -- ============================================================================
 -- sql/01_mimic_stage1_cohort_and_covs.sql
--- 【数据库：mimiciv｜对应 R 脚本：steps/Step_04_mimic_stage1_table1.R】
+-- 【数据库：mimiciv｜对应 R 脚本：steps/Step_03_mimic_stage1_table1.R】
 -- 说明：
 --   1. 本文件全部 14 条查询均为 100% 合法、可直接选中单条在 pgAdmin / DBeaver / psql
 --      中运行的只读 PostgreSQL SQL（彻底无 ':placeholder' 语法）。
 --   2. [1.01]–[1.04] 直接按全库 34,148 例成人有创通气 ICU stay（adult_iv CTE）提取；
 --      [1.05]–[1.14] 使用纯 SQL 候选范围 CTE（nrs_cand：成人 >=12 h 有创通气且含无创/HFNC 记录）
 --      直接限定范围以便手工在 SQL 客户端快速查询（精确的首次插管拼接、2 h 清洗与 E->C->T
---      时间戳筛选逻辑由 Step_04_mimic_stage1_table1.R 在内存中逐例执行）。
+--      时间戳筛选逻辑由 Step_03_mimic_stage1_table1.R 在内存中逐例执行）。
 --   3. 提示：在 pgAdmin / DBeaver 预览大表明细时，建议选中单条语句并在末尾加 LIMIT 100。
 -- ============================================================================
 SET default_transaction_read_only = on;

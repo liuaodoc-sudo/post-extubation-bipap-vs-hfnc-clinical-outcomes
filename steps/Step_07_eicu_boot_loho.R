@@ -1,13 +1,13 @@
 # ==============================================================================
-# Step_08_eicu_boot_loho：运行 eICU 26 家医院整群自助法（B=2,000）与 9 家双臂医院留一法（LOHO）验证
+# Step_07_eicu_boot_loho：运行 eICU 26 家医院整群自助法（B=2,000）与 9 家双臂医院留一法（LOHO）验证
 #
 # 【新手复现说明】
-#   - 连接数据库 : 无（读 Step_02 + Step_06 数据）
+#   - 连接数据库 : 无（读 Step_02 + Step_05 数据）
 #   - 参考 SQL   : 无
-#   - 前置步骤   : Step_02 + Step_06
-#   - 对应图表   : Figure S2 底部 eICU 面板 / Table S10 / Table A10a-b
+#   - 前置步骤   : Step_02 + Step_05
+#   - 对应图表   : Figure S2 底部 eICU 面板 / Table S8
 #   - 预计耗时   : 约 1-2 分钟
-#   - 成功标志   : eICU 26 家医院 72h 复合终点 RD +0.64 pp (-11.15 至 +12.43)；9 家双臂医院 RD -5.36 pp
+#   - 成功标志   : eICU 26 家医院 72h 复合终点 RD +0.56 pp (-12.84 至 +23.92)；严格 BiPAP RD -5.19 pp
 #
 # 【两种零门槛运行方式】
 #   方式 1（最简单）：双击根目录 RUN_MENU.bat，在菜单里输入本步骤编号即可
@@ -36,7 +36,7 @@
 }
 source(.find_cfg())
 .t_step_start <- proc.time()[3]
-step_banner("Step_08_eicu_boot_loho", "运行 eICU 26 家医院整群自助法（B=2,000）与 9 家双臂医院留一法（LOHO）验证", "eICU 26 家医院 72h 复合终点 RD +0.64 pp (-11.15 至 +12.43)；9 家双臂医院 RD -5.36 pp")
+step_banner("Step_07_eicu_boot_loho", "运行 eICU 26 家医院整群自助法（B=2,000）与 9 家双臂医院留一法（LOHO）验证", "eICU 26 家医院 72h 复合终点 RD +0.56 pp (-12.84 至 +23.92)；严格 BiPAP RD -5.19 pp")
 
 # ==============================================================================
 # 06_unblind_eicu_outcomes_v26.R
@@ -252,4 +252,4 @@ saveRDS(list(de = de, de_bi = de_bi, e_res = e_res, loho_dt = loho_dt), file.pat
 
 cat(sprintf("\neICU-CRD v2.6 Stage 2 COMPLETE in %.1fs!\n", proc.time()[3] - t0))
 
-step_done("Step_08_eicu_boot_loho", .t_step_start, "outputs/analysis_v2.6/results/eicu_stage2_outcomes_v26.csv 与 eicu_loho_jackknife_v26.csv")
+step_done("Step_07_eicu_boot_loho", .t_step_start, "outputs/analysis_v2.6/results/eicu_stage2_outcomes_v26.csv")

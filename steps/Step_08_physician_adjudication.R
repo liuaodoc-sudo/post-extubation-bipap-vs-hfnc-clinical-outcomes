@@ -1,11 +1,11 @@
 # ==============================================================================
-# Step_09_physician_adjudication：双医师人工复核与第三医师仲裁评分（Task C1 n=208 & Task C2 n=100）
+# Step_08_physician_adjudication：双医师人工复核与第三医师仲裁评分（Task C1 n=208 & Task C2 n=100）
 #
 # 【新手复现说明】
-#   - 连接数据库 : 无（读 Step_07 数据 + inputs_adjudication/ 医师表；缺表自动建盲态包并跑自检）
+#   - 连接数据库 : 无（读 Step_06 数据 + inputs_adjudication/ 医师表；缺表自动建盲态包并跑自检）
 #   - 参考 SQL   : 无
-#   - 前置步骤   : Step_07
-#   - 对应图表   : Main Table 3b-3d / Table S7 / Table S8 / Table A7（放齐医师表时产出真实表）
+#   - 前置步骤   : Step_06
+#   - 对应图表   : Main Table 3b-3d / Table S6（放齐医师表时产出真实表）
 #   - 预计耗时   : < 5 秒
 #   - 成功标志   : 放齐 6 份真实表：C1 kappa 0.938/0.922, 校正 RD +2.38 pp；未放表：显示 PASS End-to-end synthetic test
 #
@@ -36,7 +36,7 @@
 }
 source(.find_cfg())
 .t_step_start <- proc.time()[3]
-step_banner("Step_09_physician_adjudication", "双医师人工复核与第三医师仲裁评分（Task C1 n=208 & Task C2 n=100）", "放齐 6 份真实表：C1 kappa 0.938/0.922, 校正 RD +2.38 pp；未放表：显示 PASS End-to-end synthetic test")
+step_banner("Step_08_physician_adjudication", "双医师人工复核与第三医师仲裁评分（Task C1 n=208 & Task C2 n=100）", "放齐 6 份真实表：C1 kappa 0.938/0.922, 校正 RD +2.38 pp；未放表：显示 PASS End-to-end synthetic test")
 
 # ==============================================================================
 # 09_run_c1_c2_adjudication_v26.R — One-Click Dual-Physician C1/C2 Adjudication
@@ -893,7 +893,6 @@ if ("--setup-workspace" %in% cli) {
   stopifnot(tsk %in% c("C1", "C2", "ALL"))
   req4_c1 <- c("C1_reader1.csv", "C1_reader2.csv")
   req4_c2 <- c("C2_reader1.csv", "C2_reader2.csv")
-  # 优先检测 inputs_adjudication/，其次检测工作台内的 03_DROP_COMPLETED_FORMS_HERE/
   has_in_local <- all(file.exists(file.path(ADJ_REAL_FORMS_DIR, req4_c1))) ||
                   all(file.exists(file.path(ADJ_REAL_FORMS_DIR, req4_c2)))
   has_in_ws    <- all(file.exists(file.path(WS_DROP, req4_c1))) ||
@@ -926,9 +925,9 @@ if ("--setup-workspace" %in% cli) {
       cat("\n[OK] 真实双医师评分已完成！全部汇总表已写入：\n  ", PUB_ADJ_DIR, "\n")
     } else {
       cat("\n[提示] 检测到两位医师存在少量分歧病例，系统已在上方路径导出了仅含分歧病例的盲态表。\n")
-      cat("       请由第三位医师填完 C1_reader3.csv / C2_reader3.csv 并放入 inputs_adjudication/ 后再次运行 Step_09。\n")
+      cat("       请由第三位医师填完 C1_reader3.csv / C2_reader3.csv 并放入 inputs_adjudication/ 后再次运行 Step_08。\n")
     }
   }
 }
 
-step_done("Step_09_physician_adjudication", .t_step_start, "outputs/analysis_v2.6/results/adjudication_real/（或盲态任务包）")
+step_done("Step_08_physician_adjudication", .t_step_start, "outputs/analysis_v2.6/results/adjudication_real/（或盲态任务包）")
