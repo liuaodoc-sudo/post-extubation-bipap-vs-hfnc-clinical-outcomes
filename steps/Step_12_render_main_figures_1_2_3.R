@@ -197,12 +197,12 @@ p1_time <- ggplot() +
   annotate("text", x = 4.55, y = 3.12, label = "Delayed window (>2 to 72 h post-extubation)",
            fontface = "bold", size = 2.15, color = "#8A4B08", family = "sans") +
   annotate("text", x = 4.55, y = 2.28,
-           label = "Respiratory abnormalities measured strictly < C\nHard exits screened through <= T\nC = T in 593/671 (88.4%); C < T in 78/671",
+           label = "Respiratory abnormalities measured strictly < C\nHard exits screened through <= T\nCue C may coincide with or precede confirmation T",
            size = 1.95, color = COL_TEXT, lineheight = 1.15, family = "sans") +
   annotate("text", x = 9.05, y = 3.12, label = "Outcome follow-up strictly after confirmation (> T)",
            fontface = "bold", size = 2.15, color = "#1F5E3B", family = "sans") +
   annotate("text", x = 9.05, y = 2.28,
-           label = "6 h: 82/226 (36.3%) of 72-h events; 72 h: Primary composite\n7 d: Cumulative risk & ICU location; Day 28: Linked death & VFD",
+           label = "6 h: Exploratory early-timing milestone; 72 h: Primary composite\n7 d: Cumulative risk & ICU location; Day 28: Linked death & VFD",
            size = 1.95, color = COL_TEXT, lineheight = 1.15, family = "sans") +
   annotate("segment", x = 0.35, xend = 11.78, y = 1.22, yend = 1.22,
            color = COL_TEXT, linewidth = 0.72,
